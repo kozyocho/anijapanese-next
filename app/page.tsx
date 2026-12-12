@@ -272,28 +272,40 @@ function LandingPage({ guestId }: { guestId: string | null }) {
                     Master the words you actually hear in your favorite anime. Spaced repetition. 10 minutes a day.
                 </p>
 
-                {/* Primary CTA — Annual (most popular) */}
-                <SignedIn>
-                    <button onClick={() => buy('annual')} disabled={buying !== null} style={BTN}>
-                        {buying === 'annual' ? 'Redirecting...' : 'Get Annual — $29.99/yr'}
-                    </button>
-                </SignedIn>
-                <SignedOut>
-                    <SignInButton mode="modal">
-                        <button style={BTN}>Get Annual — $29.99/yr</button>
-                    </SignInButton>
-                </SignedOut>
+                {/* Primary CTA — start free, no sign-up */}
+                <Link href="/onboarding" style={{ ...BTN, textDecoration: 'none', textAlign: 'center', boxSizing: 'border-box' }}>
+                    Start free — no sign-up
+                </Link>
+
+                <p style={{ marginTop: '10px', fontSize: '0.78rem', color: 'rgba(235,235,245,0.3)' }}>
+                    Free plan included · No credit card required ·{' '}
+                    <a href="#demo" style={{ color: 'rgba(235,235,245,0.6)', textDecoration: 'underline', textUnderlineOffset: '3px', fontWeight: 600 }}>
+                        Try 3 words first
+                    </a>
+                </p>
+
+                {/* Secondary CTA — Annual (most popular paid plan) */}
+                <div style={{ marginTop: '20px' }}>
+                    <SignedIn>
+                        <button onClick={() => buy('annual')} disabled={buying !== null} style={{
+                            ...BTN, background: 'transparent', border: '1px solid rgba(10,132,255,0.5)', color: '#409CFF',
+                        }}>
+                            {buying === 'annual' ? 'Redirecting...' : 'Get Annual — $29.99/yr'}
+                        </button>
+                    </SignedIn>
+                    <SignedOut>
+                        <SignInButton mode="modal">
+                            <button style={{
+                                ...BTN, background: 'transparent', border: '1px solid rgba(10,132,255,0.5)', color: '#409CFF',
+                            }}>Get Annual — $29.99/yr</button>
+                        </SignInButton>
+                    </SignedOut>
+                </div>
 
                 <p style={{ marginTop: '10px', fontSize: '0.78rem', color: 'rgba(235,235,245,0.3)' }}>
                     $2.50/mo · Cancel anytime ·{' '}
                     <a href="#pricing" style={{ color: '#0A84FF', textDecoration: 'none', fontWeight: 600 }}>
                         See all plans ↓
-                    </a>
-                </p>
-                <p style={{ marginTop: '6px', fontSize: '0.78rem', color: 'rgba(235,235,245,0.3)' }}>
-                    Not sure yet?{' '}
-                    <a href="#demo" style={{ color: 'rgba(235,235,245,0.6)', textDecoration: 'underline', textUnderlineOffset: '3px', fontWeight: 600 }}>
-                        Try 3 words free — no sign-up
                     </a>
                 </p>
             </section>
@@ -310,7 +322,7 @@ function LandingPage({ guestId }: { guestId: string | null }) {
                                 See how it works — try 3 words
                             </div>
                             <div style={{ fontSize: '2.8rem', fontWeight: 700, marginBottom: '4px' }}>仲間</div>
-                            <div style={{ fontSize: '0.85rem', color: 'rgba(235,235,245,0.45)', marginBottom: '24px' }}>nakama · comrade</div>
+                            <div style={{ fontSize: '0.85rem', color: 'rgba(235,235,245,0.45)', marginBottom: '24px' }}>nakama · ?</div>
                             <button onClick={() => setShowDemo(true)} style={{
                                 padding: '12px 28px',
                                 background: 'rgba(10,132,255,0.12)', border: '1px solid rgba(10,132,255,0.3)',
