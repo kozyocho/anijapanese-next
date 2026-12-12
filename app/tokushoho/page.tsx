@@ -10,11 +10,11 @@ const TABLE: { label: string; value: React.ReactNode }[] = [
     { label: 'Representative', value: 'Shohei Yamasaki' },
     { label: 'Service', value: 'AniJapanese' },
     { label: 'Description', value: 'Web-based Japanese vocabulary learning app focused on anime terminology, using spaced repetition (SRS)' },
-    { label: 'Price', value: 'Displayed within the service (tax included)' },
+    { label: 'Price', value: 'Free plan: $0. Monthly plan: $4.99/month. Annual plan: $29.99/year. Lifetime plan: $59.99 one-time ($39.99 during promotional periods). Prices are shown in USD, tax included.' },
     { label: 'Payment Method', value: 'Credit card (via Stripe)' },
-    { label: 'Payment Timing', value: 'Charged at the time of purchase' },
+    { label: 'Payment Timing', value: 'Charged at the time of purchase. Monthly and Annual subscriptions renew automatically and are charged at the start of each renewal period (monthly or yearly) until cancelled.' },
     { label: 'Delivery', value: 'Access is granted immediately upon completion of payment' },
-    { label: 'Returns & Cancellations', value: 'Due to the digital nature of the service, we do not accept returns, refunds, or cancellations after purchase. Please contact us before purchasing if you have any questions.' },
+    { label: 'Returns & Cancellations', value: 'Monthly and Annual subscriptions may be cancelled at any time from your account settings before the next renewal date; access continues until the end of the current billing period. Due to the digital nature of the service, payments already made (including the Lifetime plan) are in principle non-refundable. If a technical issue prevents you from using the service, please contact us by email.' },
     { label: 'System Requirements', value: 'Internet connection required. Compatible with the latest versions of Chrome, Safari, Firefox, and Edge.' },
 ]
 

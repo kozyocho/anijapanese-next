@@ -8,14 +8,14 @@ export default function TermsPage() {
             <Link href="/" style={{ fontSize: '0.85rem', color: 'rgba(235,235,245,0.45)', textDecoration: 'none' }}>← Back</Link>
 
             <h1 style={{ fontSize: '1.8rem', fontWeight: 700, letterSpacing: '-0.02em', margin: '32px 0 4px' }}>Terms of Service</h1>
-            <p style={{ color: 'rgba(235,235,245,0.45)', fontSize: '0.85rem', marginBottom: '40px' }}>Last updated: July 3, 2026</p>
+            <p style={{ color: 'rgba(235,235,245,0.45)', fontSize: '0.85rem', marginBottom: '40px' }}>Last updated: December 12, 2026</p>
 
             <Section title="1. Acceptance of Terms">
                 By accessing or using AniJapanese ("the Service"), you agree to be bound by these Terms of Service. If you do not agree, please do not use the Service.
             </Section>
 
             <Section title="2. Description of Service">
-                AniJapanese is a web-based Japanese vocabulary learning application that uses spaced repetition (SRS) to help users memorize anime-related vocabulary. Access to the full Service requires a one-time payment for lifetime access.
+                AniJapanese is a web-based Japanese vocabulary learning application that uses spaced repetition (SRS) to help users memorize anime-related vocabulary. The Service is offered in four plans: Free, Monthly, Annual, and Lifetime. The Free plan provides limited access at no charge. Monthly and Annual are auto-renewing subscriptions that unlock full access. Lifetime is a one-time purchase that unlocks full access for as long as the Service is operational.
             </Section>
 
             <Section title="3. Eligibility">
@@ -23,9 +23,11 @@ export default function TermsPage() {
             </Section>
 
             <Section title="4. Payment and Access">
-                <b>One-time payment:</b> Access to the full Service is granted upon a single, non-recurring payment. There is no subscription.<br /><br />
-                <b>Lifetime access:</b> Once purchased, you retain access to the Service for as long as the Service is operational.<br /><br />
-                <b>No refunds:</b> Due to the digital nature of the Service, all sales are final and non-refundable. If you experience a technical issue, please contact us and we will do our best to resolve it.
+                <b>Free plan:</b> Limited access (including a daily limit on new words) is available at no charge and does not require a credit card.<br /><br />
+                <b>Subscriptions (Monthly / Annual):</b> Monthly ($4.99/month) and Annual ($29.99/year) plans are auto-renewing subscriptions billed through Stripe. Your subscription renews automatically at the end of each billing period unless you cancel before the renewal date.<br /><br />
+                <b>Cancellation:</b> You may cancel your subscription at any time from your account settings. Cancellation takes effect at the end of the current billing period, and you retain full access until then.<br /><br />
+                <b>Lifetime access:</b> The Lifetime plan is a one-time purchase ($59.99, or $39.99 during promotional periods). Once purchased, you retain access to the Service for as long as the Service is operational.<br /><br />
+                <b>Refunds:</b> Due to the digital nature of the Service, payments already made are in principle non-refundable, including for the remaining period after cancellation. If you experience a technical issue that prevents you from using the Service, please contact us and we will do our best to resolve it.
             </Section>
 
             <Section title="5. User Accounts">
