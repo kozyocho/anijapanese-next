@@ -953,6 +953,11 @@ export default function HomePage() {
     const upgraded = searchParams.get('upgraded') === '1'
     const [polling, setPolling] = useState(upgraded)
     const [confirmedPremium, setConfirmedPremium] = useState(false)
+    const [localOnboarded, setLocalOnboarded] = useState(false)
+
+    useEffect(() => {
+        try { setLocalOnboarded(localStorage.getItem('anijp_onboarded') === '1') } catch { /* ignore */ }
+    }, [])
 
     // When redirected from Stripe (?upgraded=1), verify the session directly
     // for instant activation; fall back to polling the webhook result.
@@ -1005,7 +1010,7 @@ export default function HomePage() {
     }
 
     const isPremium = (profile?.is_premium ?? false) || confirmedPremium
-    const onboarded = !!profile?.onboarding_completed_at
+    const onboarded = !!profile?.onboarding_completed_at || localOnboarded
 
     // Premium users and users who completed onboarding get the dashboard
     if ((isPremium || onboarded) && guestId) {
