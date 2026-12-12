@@ -55,6 +55,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                 >
                     <GuestProvider>{children}</GuestProvider>
                 </ClerkProvider>
+                            <script defer src="/_vercel/insights/script.js"></script>
             </body>
         </html>
     )
