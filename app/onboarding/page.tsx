@@ -108,19 +108,38 @@ export default function OnboardingPage() {
         setSaving(true)
         setMinutes(value)
         const result = detectedLevel ?? LEVEL_RESULTS[0]
+        // Remember completion locally so the dashboard shows even if the
+        // profile save fails (e.g. profile row missing server-side).
+        try { localStorage.setItem('anijp_onboarded', '1') } catch { /* ignore */ }
         if (guestId) {
-            await fetch('/api/profile', {
+            const payload = {
+                userId: guestId,
+                jlpt_level: result.level,
+                jlpt_label: result.label,
+                minutes_per_day: parseInt(value),
+                goals: [goal],
+                onboarding_completed_at: new Date().toISOString(),
+            }
+            const patch = () => fetch('/api/profile', {
                 method: 'PATCH',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    userId: guestId,
-                    jlpt_level: result.level,
-                    jlpt_label: result.label,
-                    minutes_per_day: parseInt(value),
-                    goals: [goal],
-                    onboarding_completed_at: new Date().toISOString(),
-                }),
+                body: JSON.stringify(payload),
             })
+            try {
+                let res = await patch()
+                if (!res.ok) {
+                    // Profile row may not exist yet — create it, then retry.
+                    await fetch('/api/guest', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ guestId }),
+                    })
+                    res = await patch()
+                }
+                if (!res.ok) console.error('Onboarding profile save failed:', res.status)
+            } catch (err) {
+                console.error('Onboarding profile save error:', err)
+            }
             await refreshProfile()
         }
         setSaving(false)
@@ -195,7 +214,7 @@ export default function OnboardingPage() {
                     <p style={{ color: 'rgba(235,235,245,0.6)', fontSize: '0.9rem', margin: '0 0 28px', lineHeight: 1.7 }}>
                         We'll match words and scene quizzes to your level, and introduce harder ones as you progress. You can change this anytime in settings.
                     </p>
-                    <button onClick={() => router.push('/')} style={{
+                    <button onClick={() => router.push('/session')} style={{
                         display: 'block', width: '100%', padding: '18px',
                         background: '#0A84FF',
                         border: 'none', borderRadius: '14px',
