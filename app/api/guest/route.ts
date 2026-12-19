@@ -19,9 +19,16 @@ export async function POST(req: NextRequest) {
 
         // Insert guest profile if missing (idempotent — existing rows untouched).
         // jlpt_level set explicitly: DB default was 0, violating CHECK (1-5) from migration 011.
-        const { error } = await adminClient
+        const upsertGuest = () => adminClient
             .from('profiles')
             .upsert({ id: guestId, is_guest: true, jlpt_level: 5 }, { onConflict: 'id', ignoreDuplicates: true })
+        let { error } = await upsertGuest()
+        if (error?.code === 'PGRST303') {
+            // PostgREST clock-skew ("JWT issued at future") can be transient
+            // right after a project restart — wait briefly and retry once.
+            await new Promise(r => setTimeout(r, 2000))
+            ;({ error } = await upsertGuest())
+        }
 
         if (error) {
             console.error('Guest profile create error:', error)

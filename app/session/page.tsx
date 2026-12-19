@@ -44,6 +44,7 @@ export default function SessionPage() {
     const [selectedChoice, setSelectedChoice] = useState<string | null>(null)
     const [isPremium, setIsPremium] = useState(true)
     const [limitReached, setLimitReached] = useState(false)
+    const [loadError, setLoadError] = useState(false)
 
     // Load session — free users get the API-enforced daily limit (5 new words/day)
     useEffect(() => {
@@ -53,10 +54,11 @@ export default function SessionPage() {
             let items: SessionItem[] | undefined, distractors: Record<number, string[]> | undefined, premium: boolean | undefined
             try {
                 const sessionRes = await fetch(`/api/session?userId=${guestId}&new=10`)
+                if (!sessionRes.ok) throw new Error(`session ${sessionRes.status}`)
                 ;({ items, distractors, isPremium: premium } = await sessionRes.json())
             } catch (err) {
                 console.error('Session load error:', err)
-                if (!cancelled) { setLimitReached(true); setLoading(false) }
+                if (!cancelled) { setLoadError(true); setLoading(false) }
                 return
             }
             if (cancelled) return
@@ -166,6 +168,44 @@ export default function SessionPage() {
 
     if (loading) {
         return <LoadingScreen message="Building your session..." />
+    }
+
+    if (loadError) {
+        return (
+            <div style={{ minHeight: '100dvh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px' }}>
+                <div style={{ maxWidth: '400px', width: '100%', textAlign: 'center' }}>
+                    <div style={{ fontSize: '1.8rem', fontWeight: 700, marginBottom: '8px' }}>
+                        Couldn&apos;t load your session
+                    </div>
+                    <div style={{ color: 'rgba(235,235,245,0.6)', marginBottom: '24px', lineHeight: 1.6 }}>
+                        Something went wrong on our side. Your daily words are still there — please try again in a moment.
+                    </div>
+                    <button
+                        onClick={() => window.location.reload()}
+                        style={{
+                            width: '100%', padding: '16px', marginBottom: '10px',
+                            background: '#0A84FF',
+                            border: 'none', borderRadius: '14px',
+                            color: 'white', fontFamily: 'inherit',
+                            fontSize: '1rem', fontWeight: 600, cursor: 'pointer',
+                        }}
+                    >
+                        Try again
+                    </button>
+                    <button
+                        onClick={() => router.push('/')}
+                        style={{
+                            width: '100%', padding: '14px',
+                            background: 'transparent', border: '1.5px solid rgba(84,84,88,0.65)',
+                            borderRadius: '14px', color: 'rgba(235,235,245,0.45)',
+                            fontFamily: 'inherit', fontSize: '0.9rem', fontWeight: 600, cursor: 'pointer',
+                        }}
+                    >
+                        Back to Home
+                    </button>
+                </div>
+            </div>
+        )
     }
 
     if (limitReached) {

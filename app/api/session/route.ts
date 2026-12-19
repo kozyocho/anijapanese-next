@@ -47,12 +47,16 @@ export async function GET(req: NextRequest) {
     if (!userId) return NextResponse.json({ error: 'userId required' }, { status: 400 })
 
     // Fetch profile: premium status, JLPT level, study time
-    const { data: profileRow } = await adminClient
+    const { data: profileRow, error: profileError } = await adminClient
         .from('profiles')
         .select('is_premium, jlpt_level, minutes_per_day')
         .eq('id', userId)
         .single()
 
+    if (profileError && profileError.code !== 'PGRST116') {
+        console.error('Session profile error:', profileError)
+        return NextResponse.json({ error: 'session_unavailable', code: profileError.code }, { status: 503 })
+    }
     const isPremium = profileRow?.is_premium ?? false
     // jlpt_level: 5=N5(easiest)→1=N1(hardest). Default N5 for new users.
     const userJlptLevel = profileRow?.jlpt_level ?? 5
@@ -127,13 +131,17 @@ export async function GET(req: NextRequest) {
         // Fetch new vocab: filter by user's JLPT level, ordered by frequency
         // jlpt_level >= userJlptLevel means: show words at user's level and easier
         // (5=N5/easiest, 1=N1/hardest — higher number = easier)
-        const { data: allVocab } = await adminClient
+        const { data: allVocab, error: vocabError } = await adminClient
             .from('content_vocabulary_details')
             .select('content_id, japanese, reading, english, category, anime_tag, frequency_score, jlpt_level')
             .gte('jlpt_level', userJlptLevel)
             .order('frequency_score', { ascending: false })
             .limit(slotsNeeded + excludeIds.length + 10)
 
+        if (vocabError) {
+            console.error('Session vocab error:', vocabError)
+            return NextResponse.json({ error: 'session_unavailable', code: vocabError.code }, { status: 503 })
+        }
         let added = 0
         for (const v of allVocab ?? []) {
             if (added >= slotsNeeded) break
