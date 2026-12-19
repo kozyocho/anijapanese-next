@@ -50,8 +50,15 @@ export default function SessionPage() {
         if (!guestId) return
         let cancelled = false
         async function init() {
-            const sessionRes = await fetch(`/api/session?userId=${guestId}&new=10`)
-            const { items, distractors, isPremium: premium } = await sessionRes.json()
+            let items: SessionItem[] | undefined, distractors: Record<number, string[]> | undefined, premium: boolean | undefined
+            try {
+                const sessionRes = await fetch(`/api/session?userId=${guestId}&new=10`)
+                ;({ items, distractors, isPremium: premium } = await sessionRes.json())
+            } catch (err) {
+                console.error('Session load error:', err)
+                if (!cancelled) { setLimitReached(true); setLoading(false) }
+                return
+            }
             if (cancelled) return
             setIsPremium(premium ?? false)
             if (!items?.length) {
@@ -89,22 +96,6 @@ export default function SessionPage() {
             window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' })
         }
     }, [feedback])
-
-    // Keyboard shortcuts: 1-4 to pick, Space/Enter to continue
-    useEffect(() => {
-        function onKey(e: KeyboardEvent) {
-            if (e.key === ' ' || e.key === 'Enter') {
-                if (feedback) { e.preventDefault(); handleNext() }
-                return
-            }
-            const num = parseInt(e.key)
-            if (num >= 1 && num <= shuffledChoices.length && !feedback && !selectedChoice) {
-                handleSelect(shuffledChoices[num - 1])
-            }
-        }
-        window.addEventListener('keydown', onKey)
-        return () => window.removeEventListener('keydown', onKey)
-    }, [feedback, shuffledChoices, selectedChoice, handleNext]) // eslint-disable-line react-hooks/exhaustive-deps
 
     function handleSelect(choice: string) {
         if (selectedChoice || !currentItem) return
@@ -155,6 +146,23 @@ export default function SessionPage() {
             setIndex(i => i + 1)
         }
     }, [index, items.length, guestId, results, feedback, refreshProfile, sessionStart])
+
+    // Keyboard shortcuts: 1-4 to pick, Space/Enter to continue
+    useEffect(() => {
+        function onKey(e: KeyboardEvent) {
+            if (e.key === ' ' || e.key === 'Enter') {
+                if (feedback) { e.preventDefault(); handleNext() }
+                return
+            }
+            const num = parseInt(e.key)
+            if (num >= 1 && num <= shuffledChoices.length && !feedback && !selectedChoice) {
+                handleSelect(shuffledChoices[num - 1])
+            }
+        }
+        window.addEventListener('keydown', onKey)
+        return () => window.removeEventListener('keydown', onKey)
+    }, [feedback, shuffledChoices, selectedChoice, handleNext]) // eslint-disable-line react-hooks/exhaustive-deps
+
 
     if (loading) {
         return <LoadingScreen message="Building your session..." />
