@@ -131,24 +131,54 @@ export async function GET(req: NextRequest) {
         // Fetch new vocab: filter by user's JLPT level, ordered by frequency
         // jlpt_level >= userJlptLevel means: show words at user's level and easier
         // (5=N5/easiest, 1=N1/hardest — higher number = easier)
-        const { data: allVocab, error: vocabError } = await adminClient
-            .from('content_vocabulary_details')
-            .select('content_id, japanese, reading, english, category, anime_tag, frequency_score, jlpt_level')
-            .gte('jlpt_level', userJlptLevel)
-            .order('frequency_score', { ascending: false })
-            .limit(slotsNeeded + excludeIds.length + 10)
+        // NOTE: jlpt_level lives on `contents`, not on
+        // `content_vocabulary_details` — selecting/filtering it there fails
+        // with 42703 (column does not exist) and breaks every session.
+        const vocabColumns = 'content_id, japanese, reading, english, category, anime_tag, frequency_score'
+        const vocabLimit = slotsNeeded + excludeIds.length + 10
 
-        if (vocabError) {
-            console.error('Session vocab error:', vocabError)
-            return NextResponse.json({ error: 'session_unavailable', code: vocabError.code }, { status: 503 })
+        let allVocab: VocabDetail[] = []
+        const filtered = await adminClient
+            .from('content_vocabulary_details')
+            .select(`${vocabColumns}, contents!inner(jlpt_level)`)
+            .gte('contents.jlpt_level', userJlptLevel)
+            .order('frequency_score', { ascending: false })
+            .limit(vocabLimit)
+
+        if (filtered.error) {
+            console.warn('Session vocab JLPT filter unavailable, falling back:', filtered.error.code)
+        } else {
+            allVocab = (filtered.data ?? []) as unknown as VocabDetail[]
+        }
+
+        // Top up without the JLPT filter if it is unavailable or too narrow,
+        // so a session never fails just because level data is missing.
+        if (allVocab.length < slotsNeeded) {
+            const fallback = await adminClient
+                .from('content_vocabulary_details')
+                .select(vocabColumns)
+                .order('frequency_score', { ascending: false })
+                .limit(vocabLimit)
+
+            if (fallback.error) {
+                if (allVocab.length === 0) {
+                    console.error('Session vocab error:', fallback.error)
+                    return NextResponse.json({ error: 'session_unavailable', code: fallback.error.code }, { status: 503 })
+                }
+            } else {
+                const seen = new Set(allVocab.map(v => v.content_id))
+                for (const v of fallback.data ?? []) {
+                    if (!seen.has(v.content_id)) allVocab.push(v as unknown as VocabDetail)
+                }
+            }
         }
         let added = 0
         for (const v of allVocab ?? []) {
             if (added >= slotsNeeded) break
             if (excludeIds.includes(v.content_id)) continue
 
-            // Verify this content is active
-            items.push({ ...(v as VocabDetail), isReview: false, srsLevel: 0 })
+            const { contents: _contents, ...detail } = v as VocabDetail & { contents?: unknown }
+            items.push({ ...detail, isReview: false, srsLevel: 0 })
             usedIds.add(v.content_id)
             added++
         }
