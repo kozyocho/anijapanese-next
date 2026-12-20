@@ -53,9 +53,18 @@ export async function POST(req: NextRequest) {
     // Get or create Stripe customer
     const { data: profile } = await adminClient
         .from('profiles')
-        .select('stripe_customer_id')
+        .select('stripe_customer_id, is_premium, plan_type')
         .eq('id', userId)
         .single()
+
+    // Prevent double purchase: already-premium users manage via the portal.
+    // (Lifetime buyers especially must not be sold a subscription on top.)
+    if (profile?.is_premium) {
+        return NextResponse.json(
+            { error: 'Already premium. Use Manage subscription to change or cancel your plan.' },
+            { status: 409 }
+        )
+    }
 
     let customerId = profile?.stripe_customer_id
     if (!customerId) {
@@ -81,7 +90,14 @@ export async function POST(req: NextRequest) {
         sessionParams.subscription_data = { metadata: { userId, planType } }
     }
 
-    const session = await stripe.checkout.sessions.create(sessionParams)
-
-    return NextResponse.json({ url: session.url })
+    try {
+        const session = await stripe.checkout.sessions.create(sessionParams)
+        return NextResponse.json({ url: session.url })
+    } catch (err) {
+        console.error('Stripe checkout create error:', err)
+        return NextResponse.json(
+            { error: 'Could not start checkout. Please try again in a moment.' },
+            { status: 502 }
+        )
+    }
 }
