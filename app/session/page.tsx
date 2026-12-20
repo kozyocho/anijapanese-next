@@ -21,11 +21,24 @@ interface SessionItem {
 
 function speakJapanese(text: string) {
     if (typeof window === 'undefined' || !window.speechSynthesis) return
-    window.speechSynthesis.cancel()
+    const synth = window.speechSynthesis
     const utterance = new SpeechSynthesisUtterance(text)
     utterance.lang = 'ja-JP'
     utterance.rate = 0.85
-    window.speechSynthesis.speak(utterance)
+    // Explicitly pick a Japanese voice when available; some browsers
+    // otherwise stay silent or read Japanese with a non-Japanese voice.
+    const jaVoice = synth.getVoices().find(v => v.lang?.toLowerCase().startsWith('ja'))
+    if (jaVoice) utterance.voice = jaVoice
+    synth.resume()
+    if (synth.speaking || synth.pending) {
+        // Chrome can drop an utterance queued immediately after cancel(),
+        // so give it a brief moment before speaking again.
+        synth.cancel()
+        window.setTimeout(() => synth.speak(utterance), 60)
+    } else {
+        // Speak synchronously so iOS Safari keeps the user-gesture context.
+        synth.speak(utterance)
+    }
 }
 
 export default function SessionPage() {
