@@ -25,10 +25,17 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: 'No subscription found' }, { status: 404 })
     }
 
-    const portalSession = await stripe.billingPortal.sessions.create({
-        customer: profile.stripe_customer_id,
-        return_url: `${origin}/`,
-    })
-
-    return NextResponse.json({ url: portalSession.url })
+    try {
+        const portalSession = await stripe.billingPortal.sessions.create({
+            customer: profile.stripe_customer_id,
+            return_url: `${origin}/`,
+        })
+        return NextResponse.json({ url: portalSession.url })
+    } catch (err) {
+        console.error('Stripe portal create error:', err)
+        return NextResponse.json(
+            { error: 'Could not open subscription management. Please try again in a moment.' },
+            { status: 502 }
+        )
+    }
 }
