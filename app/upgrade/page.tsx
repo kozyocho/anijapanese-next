@@ -41,6 +41,7 @@ export default function UpgradePage() {
     const { guestId, profile } = useGuest()
     const [buying, setBuying] = useState<PlanType | null>(null)
     const [loading, setLoading] = useState(false)
+    const [errorMsg, setErrorMsg] = useState<string | null>(null)
 
     const isPremium = profile?.is_premium ?? false
     const planType = profile?.plan_type ?? null
@@ -48,6 +49,7 @@ export default function UpgradePage() {
 
     async function buy(planType: PlanType) {
         if (!guestId) return
+        setErrorMsg(null)
         setBuying(planType)
         try {
             const res = await fetch('/api/stripe/checkout', {
@@ -58,8 +60,11 @@ export default function UpgradePage() {
                     useWelcomeOffer: sale.isActive && planType === 'lifetime',
                 }),
             })
-            const { url } = await res.json()
-            if (url) window.location.href = url
+            const data = await res.json()
+            if (data.url) { window.location.href = data.url; return }
+            setErrorMsg(data.error ?? 'Something went wrong. Please try again.')
+        } catch {
+            setErrorMsg('Network error. Please check your connection and try again.')
         } finally {
             setBuying(null)
         }
@@ -67,6 +72,7 @@ export default function UpgradePage() {
 
     async function handlePortal() {
         if (!guestId) return
+        setErrorMsg(null)
         setLoading(true)
         try {
             const res = await fetch('/api/stripe/portal', {
@@ -74,8 +80,11 @@ export default function UpgradePage() {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ userId: guestId }),
             })
-            const { url } = await res.json()
-            if (url) window.location.href = url
+            const data = await res.json()
+            if (data.url) { window.location.href = data.url; return }
+            setErrorMsg(data.error ?? 'Something went wrong. Please try again.')
+        } catch {
+            setErrorMsg('Network error. Please check your connection and try again.')
         } finally {
             setLoading(false)
         }
@@ -112,6 +121,16 @@ export default function UpgradePage() {
                     Unlimited words, scene quizzes, and the full SRS system.
                 </p>
             </div>
+
+            {errorMsg && (
+                <div style={{
+                    padding: '12px 16px', margin: '0 0 16px', textAlign: 'center',
+                    background: 'rgba(255,69,58,0.12)', border: '1px solid rgba(255,69,58,0.35)',
+                    borderRadius: '12px', color: '#FF6961', fontSize: '0.85rem',
+                }}>
+                    {errorMsg}
+                </div>
+            )}
 
             {isPremium ? (
                 <div>
