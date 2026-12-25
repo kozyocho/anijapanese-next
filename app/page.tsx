@@ -162,7 +162,11 @@ const PLANS = [
     },
 ]
 
-function LandingPage({ guestId }: { guestId: string | null }) {
+function LandingPage({ guestId, onboarded, onContinue }: {
+    guestId: string | null
+    onboarded?: boolean
+    onContinue?: () => void
+}) {
     const sale = useSale()
     const [showDemo, setShowDemo] = useState(false)
     const [buying, setBuying] = useState<PlanType | null>(null)
@@ -272,10 +276,18 @@ function LandingPage({ guestId }: { guestId: string | null }) {
                     Master the words you actually hear in your favorite anime. Spaced repetition. 10 minutes a day.
                 </p>
 
-                {/* Primary CTA — start free, no sign-up */}
-                <Link href="/onboarding" style={{ ...BTN, textDecoration: 'none', textAlign: 'center', boxSizing: 'border-box' }}>
-                    Start free — no sign-up
-                </Link>
+                {/* Primary CTA — start free, no sign-up. Users who already
+                    finished onboarding (but are seeing the landing first)
+                    continue straight to their dashboard instead. */}
+                {onboarded && onContinue ? (
+                    <button onClick={onContinue} style={BTN}>
+                        Continue learning →
+                    </button>
+                ) : (
+                    <Link href="/onboarding" onClick={onContinue} style={{ ...BTN, textDecoration: 'none', textAlign: 'center', boxSizing: 'border-box' }}>
+                        Start free — no sign-up
+                    </Link>
+                )}
 
                 <p style={{ marginTop: '10px', fontSize: '0.78rem', color: 'rgba(235,235,245,0.3)' }}>
                     Free plan included · No credit card required ·{' '}
@@ -966,10 +978,37 @@ export default function HomePage() {
     const [polling, setPolling] = useState(upgraded)
     const [confirmedPremium, setConfirmedPremium] = useState(false)
     const [localOnboarded, setLocalOnboarded] = useState(false)
+    // null = not read yet. The landing page is shown first to anyone who
+    // has not seen it in this browser, even if onboarding flags from an
+    // earlier session are still around.
+    const [landingSeen, setLandingSeen] = useState<boolean | null>(null)
 
     useEffect(() => {
-        try { setLocalOnboarded(localStorage.getItem('anijp_onboarded') === '1') } catch { /* ignore */ }
+        try {
+            setLocalOnboarded(localStorage.getItem('anijp_onboarded') === '1')
+            setLandingSeen(localStorage.getItem('anijp_landing_seen') === '1')
+        } catch {
+            setLandingSeen(true)
+        }
     }, [])
+
+    const markLandingSeen = () => {
+        try { localStorage.setItem('anijp_landing_seen', '1') } catch { /* ignore */ }
+        setLandingSeen(true)
+    }
+
+    const isPremium = (profile?.is_premium ?? false) || confirmedPremium
+    const onboarded = !!profile?.onboarding_completed_at || localOnboarded
+
+    // A not-yet-onboarded visitor is looking at the landing page right
+    // now, so record that they have seen it. Onboarded visitors who have
+    // not seen it yet keep seeing it until they choose to continue.
+    useEffect(() => {
+        if (landingSeen === false && !isLoading && !onboarded && !isPremium && !isSignedIn) {
+            markLandingSeen()
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [landingSeen, isLoading, onboarded, isPremium, isSignedIn])
 
     // When redirected from Stripe (?upgraded=1), verify the session directly
     // for instant activation; fall back to polling the webhook result.
@@ -1015,21 +1054,25 @@ export default function HomePage() {
         run()
     }, [upgraded, guestId, searchParams])
 
-    if (isLoading || polling) {
+    if (isLoading || polling || (landingSeen === null && !upgraded)) {
         return upgraded
             ? <LoadingScreen message="Payment successful! Activating your account…" />
             : <LoadingScreen />
     }
 
-    const isPremium = (profile?.is_premium ?? false) || confirmedPremium
-    const onboarded = !!profile?.onboarding_completed_at || localOnboarded
+    // Landing first: anyone who has not seen it in this browser gets the
+    // explanation/pricing page before the dashboard. Premium users (who
+    // already bought) and Stripe returnees go straight to the dashboard.
+    if (landingSeen === false && !isPremium && !upgraded) {
+        return <LandingPage guestId={guestId} onboarded={onboarded} onContinue={markLandingSeen} />
+    }
 
     // Premium users and users who completed onboarding get the dashboard
     if ((isPremium || onboarded) && guestId) {
         return <Dashboard guestId={guestId} profile={profile} isPremium={isPremium} showUpgradeSuccess={upgraded} />
     }
 
-    // Signed-in users never see the LP — send them to finish onboarding
+    // Signed-in users who have seen the LP finish onboarding next
     if (isSignedIn) {
         return <RedirectToOnboarding router={router} />
     }
