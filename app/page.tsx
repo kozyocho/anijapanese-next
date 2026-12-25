@@ -257,7 +257,7 @@ function LandingPage({ guestId, onboarded, onContinue }: {
                     padding: '11px 20px', textAlign: 'center',
                     fontSize: '0.85rem', fontWeight: 700,
                 }}>
-                    Welcome offer — 50% off &nbsp;·&nbsp;
+                    Welcome offer — Lifetime $39.99 (was $59.99) &nbsp;·&nbsp;
                     <span style={{ fontFamily: 'monospace', background: 'rgba(0,0,0,0.25)', padding: '2px 8px', borderRadius: '6px' }}>
                         {sale.hours}:{sale.minutes}:{sale.seconds}
                     </span>

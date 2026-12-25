@@ -16,7 +16,7 @@ export function SaleBanner() {
         }}>
             <Link href="/upgrade" style={{ textDecoration: 'none', color: 'white' }}>
                 <span style={{ fontSize: '0.82rem', fontWeight: 700 }}>
-                    WELCOME OFFER — 50% off your first month &nbsp;·&nbsp;
+                    WELCOME OFFER — Lifetime $39.99 (was $59.99) &nbsp;·&nbsp;
                 </span>
                 <span style={{
                     fontFamily: 'monospace', fontSize: '0.88rem', fontWeight: 600,
