@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState, useMemo } from 'react'
+import { useEffect, useState, useMemo, Suspense } from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { useGuest } from '@/lib/GuestProvider'
@@ -1002,7 +1002,7 @@ const CHEVRON_STYLE: React.CSSProperties = {
 
 // ── Root ──────────────────────────────────────────────────────────────────
 
-export default function HomePage() {
+function HomePageInner() {
     const { guestId, isLoading, profile, isSignedIn } = useGuest()
     const searchParams = useSearchParams()
     const router = useRouter()
@@ -1117,4 +1117,12 @@ function RedirectToOnboarding({ router }: { router: ReturnType<typeof useRouter>
         router.replace('/onboarding')
     }, [router])
     return <LoadingScreen />
+}
+
+export default function HomePage() {
+    return (
+        <Suspense fallback={<LoadingScreen />}>
+            <HomePageInner />
+        </Suspense>
+    )
 }
