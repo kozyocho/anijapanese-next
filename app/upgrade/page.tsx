@@ -2,7 +2,6 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
-import { SignInButton, SignedIn, SignedOut } from '@clerk/nextjs'
 import { useGuest } from '@/lib/GuestProvider'
 import { useSale } from '@/lib/useSale'
 
@@ -38,7 +37,7 @@ const PLANS = [
 ]
 
 export default function UpgradePage() {
-    const { guestId, profile } = useGuest()
+    const { guestId, profile, isSignedIn } = useGuest()
     const [buying, setBuying] = useState<PlanType | null>(null)
     const [loading, setLoading] = useState(false)
     const [errorMsg, setErrorMsg] = useState<string | null>(null)
@@ -247,16 +246,18 @@ export default function UpgradePage() {
                                     ))}
                                 </div>
 
-                                <SignedIn>
+                                {isSignedIn ? (
                                     <button onClick={() => buy(plan.id)} disabled={buying !== null} style={btnStyle}>
                                         {isBuying ? 'Redirecting...' : `Get ${plan.label}`}
                                     </button>
-                                </SignedIn>
-                                <SignedOut>
-                                    <SignInButton mode="modal" forceRedirectUrl="/upgrade">
-                                        <button style={btnStyle}>Get {plan.label}</button>
-                                    </SignInButton>
-                                </SignedOut>
+                                ) : (
+                                    <Link
+                                        href="/login?next=%2Fupgrade"
+                                        style={{ ...btnStyle, display: 'block', textDecoration: 'none', textAlign: 'center', boxSizing: 'border-box' }}
+                                    >
+                                        Get {plan.label}
+                                    </Link>
+                                )}
                             </div>
                         )
                     })}

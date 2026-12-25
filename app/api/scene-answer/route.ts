@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
-import { auth } from '@clerk/nextjs/server'
+import { getAuthUserId } from '@/lib/auth-server'
 
 const adminClient = createClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -9,8 +9,8 @@ const adminClient = createClient(
 
 export async function POST(req: NextRequest) {
     const body = await req.json()
-    const { userId: clerkUserId } = await auth()
-    const userId = clerkUserId ?? body.userId
+    const authUserId = await getAuthUserId()
+    const userId = authUserId ?? body.userId
     if (!userId) return NextResponse.json({ error: 'userId required' }, { status: 400 })
 
     const quizIdNum = Number(body.quizId)

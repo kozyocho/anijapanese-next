@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
-import { auth } from '@clerk/nextjs/server'
+import { getAuthUserId } from '@/lib/auth-server'
 
 const SRS_INTERVALS = [1, 3, 7, 14]
 
@@ -11,8 +11,8 @@ const adminClient = createClient(
 
 export async function POST(req: NextRequest) {
     const body = await req.json()
-    const { userId: clerkUserId } = await auth()
-    const userId = clerkUserId ?? body.userId
+    const authUserId = await getAuthUserId()
+    const userId = authUserId ?? body.userId
     const { contentId, isCorrect, isReview } = body
     if (!userId || !contentId) {
         return NextResponse.json({ error: 'userId and contentId required' }, { status: 400 })

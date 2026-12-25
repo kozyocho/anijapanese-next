@@ -3,7 +3,6 @@
 import { useEffect, useState, useMemo } from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
-import { SignInButton, SignedIn, SignedOut, UserButton, useUser } from '@clerk/nextjs'
 import { useGuest } from '@/lib/GuestProvider'
 import { StreakBadge } from '@/components/StreakBadge'
 import { useSale } from '@/lib/useSale'
@@ -28,6 +27,41 @@ const BTN: React.CSSProperties = {
     boxShadow: 'none',
 }
 
+
+// ── Auth UI helpers (Supabase Auth) ───────────────────────────────────────
+
+function SignInCta({ children, style, next = '/' }: {
+    children: React.ReactNode
+    style: React.CSSProperties
+    next?: string
+}) {
+    return (
+        <Link
+            href={`/login?next=${encodeURIComponent(next)}`}
+            style={{ ...style, display: 'block', textDecoration: 'none', textAlign: 'center', boxSizing: 'border-box' }}
+        >
+            {children}
+        </Link>
+    )
+}
+
+function SignOutButton() {
+    const { signOut } = useGuest()
+    return (
+        <button
+            onClick={signOut}
+            style={{
+                padding: '6px 14px', background: 'transparent',
+                border: '1px solid rgba(255,255,255,0.15)',
+                borderRadius: '99px', color: '#FFFFFF',
+                fontFamily: 'inherit', fontSize: '0.82rem', fontWeight: 600, cursor: 'pointer',
+            }}
+        >
+            Sign out
+        </button>
+    )
+}
+
 // ── DemoQuiz ──────────────────────────────────────────────────────────────
 
 function DemoQuiz({ onFinish, priceLabel, onBuy, buying }: {
@@ -36,6 +70,7 @@ function DemoQuiz({ onFinish, priceLabel, onBuy, buying }: {
     onBuy: () => void
     buying: boolean
 }) {
+    const { isSignedIn } = useGuest()
     const [index, setIndex] = useState(0)
     const [selected, setSelected] = useState<string | null>(null)
     const [correct, setCorrect] = useState(0)
@@ -71,16 +106,15 @@ function DemoQuiz({ onFinish, priceLabel, onBuy, buying }: {
                 <div style={{ color: 'rgba(235,235,245,0.6)', fontSize: '0.9rem', marginBottom: '24px' }}>
                     500+ more words and scene dialogue quizzes are waiting for you.
                 </div>
-                <SignedIn>
+                {isSignedIn ? (
                     <button onClick={onBuy} disabled={buying} style={BTN}>
                         {buying ? 'Redirecting...' : `Unlock all 500+ words — ${priceLabel}`}
                     </button>
-                </SignedIn>
-                <SignedOut>
-                    <SignInButton mode="modal">
-                        <button style={BTN}>Unlock all 500+ words — {priceLabel}</button>
-                    </SignInButton>
-                </SignedOut>
+                ) : (
+                    <SignInCta style={BTN} next="/upgrade">
+                        Unlock all 500+ words — {priceLabel}
+                    </SignInCta>
+                )}
                 <Link href="/onboarding" style={{
                     display: 'inline-block', marginTop: '14px',
                     fontSize: '0.82rem', color: 'rgba(235,235,245,0.6)', fontWeight: 600,
@@ -175,6 +209,7 @@ function LandingPage({ guestId, onboarded, onContinue }: {
     const [promoStatus, setPromoStatus] = useState<'idle' | 'loading' | 'error'>('idle')
     const [promoError, setPromoError] = useState('')
     const router = useRouter()
+    const { isSignedIn } = useGuest()
 
     async function redeemPromo() {
         if (!guestId || !promoCode.trim()) return
@@ -244,17 +279,15 @@ function LandingPage({ guestId, onboarded, onContinue }: {
                 }}>AniJapanese</span>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
                     <a href="#pricing" style={{ fontSize: '0.85rem', color: 'rgba(235,235,245,0.6)', textDecoration: 'none', fontWeight: 600 }}>Pricing</a>
-                    <SignedIn><UserButton afterSignOutUrl="/" /></SignedIn>
-                    <SignedOut>
-                        <SignInButton mode="modal">
-                            <button style={{
-                                padding: '6px 14px', background: 'transparent',
-                                border: '1px solid rgba(255,255,255,0.15)',
-                                borderRadius: '99px', color: '#FFFFFF',
-                                fontFamily: 'inherit', fontSize: '0.82rem', fontWeight: 600, cursor: 'pointer',
-                            }}>Sign in</button>
-                        </SignInButton>
-                    </SignedOut>
+                    {isSignedIn ? <SignOutButton /> : (
+                        <Link href="/login" style={{
+                            padding: '6px 14px', background: 'transparent',
+                            border: '1px solid rgba(255,255,255,0.15)',
+                            borderRadius: '99px', color: '#FFFFFF',
+                            fontFamily: 'inherit', fontSize: '0.82rem', fontWeight: 600,
+                            textDecoration: 'none',
+                        }}>Sign in</Link>
+                    )}
                 </div>
             </header>
 
@@ -298,20 +331,20 @@ function LandingPage({ guestId, onboarded, onContinue }: {
 
                 {/* Secondary CTA — Annual (most popular paid plan) */}
                 <div style={{ marginTop: '20px' }}>
-                    <SignedIn>
+                    {isSignedIn ? (
                         <button onClick={() => buy('annual')} disabled={buying !== null} style={{
                             ...BTN, background: 'transparent', border: '1px solid rgba(10,132,255,0.5)', color: '#409CFF',
                         }}>
                             {buying === 'annual' ? 'Redirecting...' : 'Get Annual — $29.99/yr'}
                         </button>
-                    </SignedIn>
-                    <SignedOut>
-                        <SignInButton mode="modal">
-                            <button style={{
-                                ...BTN, background: 'transparent', border: '1px solid rgba(10,132,255,0.5)', color: '#409CFF',
-                            }}>Get Annual — $29.99/yr</button>
-                        </SignInButton>
-                    </SignedOut>
+                    ) : (
+                        <SignInCta
+                            next="/upgrade"
+                            style={{ ...BTN, background: 'transparent', border: '1px solid rgba(10,132,255,0.5)', color: '#409CFF' }}
+                        >
+                            Get Annual — $29.99/yr
+                        </SignInCta>
+                    )}
                 </div>
 
                 <p style={{ marginTop: '10px', fontSize: '0.78rem', color: 'rgba(235,235,245,0.3)' }}>
@@ -630,7 +663,7 @@ function LandingPage({ guestId, onboarded, onContinue }: {
                                 ))}
                             </div>
 
-                            <SignedIn>
+                            {isSignedIn ? (
                                 <button
                                     onClick={() => buy(plan.id)}
                                     disabled={buying !== null}
@@ -646,21 +679,21 @@ function LandingPage({ guestId, onboarded, onContinue }: {
                                 >
                                     {isBuying ? 'Redirecting...' : `Get ${plan.label}`}
                                 </button>
-                            </SignedIn>
-                            <SignedOut>
-                                <SignInButton mode="modal">
-                                    <button style={{
+                            ) : (
+                                <SignInCta
+                                    next="/upgrade"
+                                    style={{
                                         ...BTN,
                                         background: isAnnual ? '#0A84FF' : 'rgba(10,132,255,0.15)',
                                         boxShadow: isAnnual ? 'none' : 'none',
                                         color: isAnnual ? 'white' : '#409CFF',
                                         border: isAnnual ? 'none' : '1px solid rgba(10,132,255,0.3)',
                                         fontSize: '0.9rem', padding: '14px',
-                                    }}>
-                                        Get {plan.label}
-                                    </button>
-                                </SignInButton>
-                            </SignedOut>
+                                    }}
+                                >
+                                    Get {plan.label}
+                                </SignInCta>
+                            )}
                         </div>
                     )
                 })}
@@ -845,7 +878,7 @@ function Dashboard({ guestId, profile, isPremium, showUpgradeSuccess }: {
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                     <StreakBadge streak={streak} />
-                    <UserButton afterSignOutUrl="/" />
+                    <SignOutButton />
                 </div>
             </div>
 
@@ -970,8 +1003,7 @@ const CHEVRON_STYLE: React.CSSProperties = {
 // ── Root ──────────────────────────────────────────────────────────────────
 
 export default function HomePage() {
-    const { guestId, isLoading, profile } = useGuest()
-    const { isSignedIn } = useUser()
+    const { guestId, isLoading, profile, isSignedIn } = useGuest()
     const searchParams = useSearchParams()
     const router = useRouter()
     const upgraded = searchParams.get('upgraded') === '1'

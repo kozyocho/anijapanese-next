@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import Stripe from 'stripe'
 import { createClient } from '@supabase/supabase-js'
-import { auth } from '@clerk/nextjs/server'
+import { getAuthUserId } from '@/lib/auth-server'
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!)
 const adminClient = createClient(
@@ -22,9 +22,9 @@ const PLAN_CONFIG: Record<PlanType, {
 
 export async function POST(req: NextRequest) {
     const body = await req.json()
-    const { userId: clerkUserId } = await auth()
-    if (!clerkUserId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
-    const userId = clerkUserId
+    const authUserId = await getAuthUserId()
+    if (!authUserId) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    const userId = authUserId
 
     const { email, planType, useWelcomeOffer } = body as {
         email?: string
