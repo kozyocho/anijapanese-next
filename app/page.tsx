@@ -888,7 +888,12 @@ function Dashboard({ guestId, profile, isPremium, showUpgradeSuccess }: {
                     border: '1px solid rgba(10,132,255,0.2)',
                     borderRadius: '20px', padding: '28px 24px', marginBottom: '16px', textAlign: 'center',
                 }}>
-                    {total > 0 ? (
+                    {data === null ? (
+                        <>
+                            <div style={{ fontSize: '1.4rem', fontWeight: 600, marginBottom: '6px' }}>Loading your cards…</div>
+                            <div style={{ color: 'rgba(235,235,245,0.6)', fontSize: '0.9rem' }}>Checking reviews and new words</div>
+                        </>
+                    ) : total > 0 ? (
                         <>
                             <div style={{ fontSize: '1.4rem', fontWeight: 600, marginBottom: '6px' }}>{total} cards ready</div>
                             <div style={{ color: 'rgba(235,235,245,0.6)', fontSize: '0.9rem', marginBottom: '20px' }}>
@@ -915,8 +920,8 @@ function Dashboard({ guestId, profile, isPremium, showUpgradeSuccess }: {
 
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginBottom: '16px' }}>
                     {[
-                        { label: 'Due Reviews', value: data?.reviewCount ?? 0, color: '#FF9F0A' },
-                        { label: 'New Words', value: data?.newWordCount ?? 0, color: '#0A84FF' },
+                        { label: 'Due Reviews', value: data?.reviewCount ?? '–', color: '#FF9F0A' },
+                        { label: 'New Words', value: data?.newWordCount ?? '–', color: '#0A84FF' },
                         { label: 'Day Streak', value: streak, color: '#FF453A' },
                     ].map(s => (
                         <div key={s.label} style={{ background: '#1C1C1E', border: '1px solid rgba(84,84,88,0.5)', borderRadius: '16px', padding: '18px 16px' }}>

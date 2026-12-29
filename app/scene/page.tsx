@@ -4,6 +4,7 @@ import { useEffect, useState, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import { useGuest } from '@/lib/GuestProvider'
 import { LoadingScreen } from '@/components/LoadingScreen'
+import { speakJapanese } from '@/lib/speech'
 
 interface Distractor {
     phrase: string
@@ -22,14 +23,6 @@ interface SceneQuiz {
     distractors: Distractor[]
 }
 
-function speakJapanese(text: string) {
-    if (typeof window === 'undefined' || !window.speechSynthesis) return
-    window.speechSynthesis.cancel()
-    const utterance = new SpeechSynthesisUtterance(text)
-    utterance.lang = 'ja-JP'
-    utterance.rate = 0.85
-    window.speechSynthesis.speak(utterance)
-}
 
 export default function ScenePage() {
     const { guestId, refreshProfile } = useGuest()
@@ -83,7 +76,7 @@ export default function ScenePage() {
         if (selected || !currentItem || !guestId) return
         setSelected(choice)
         const isCorrect = choice === currentItem.correct_phrase
-        speakJapanese(currentItem.correct_phrase)
+        speakJapanese(currentItem.correct_phrase, currentItem.correct_reading)
         setResults(r => ({ correct: r.correct + (isCorrect ? 1 : 0), total: r.total + 1 }))
 
         await fetch('/api/scene-answer', {
@@ -179,7 +172,10 @@ export default function ScenePage() {
     if (!currentItem) return null
 
     const isCorrect = selected === currentItem.correct_phrase
-    const distractorMap = new Map(currentItem.distractors.map(d => [d.phrase, d]))
+    const readingMap = new Map<string, string>([
+        [currentItem.correct_phrase, currentItem.correct_reading],
+        ...currentItem.distractors.map(d => [d.phrase, d.reading] as [string, string]),
+    ])
 
     return (
         <div style={{ minHeight: '100dvh', padding: '20px', maxWidth: '480px', margin: '0 auto', paddingBottom: '40px' }}>
@@ -273,6 +269,15 @@ export default function ScenePage() {
                                 }}
                             >
                                 {choice}
+                                {readingMap.get(choice) && (
+                                    <span style={{
+                                        display: 'block', marginTop: '4px',
+                                        fontSize: '0.82rem', fontWeight: 500,
+                                        color: 'rgba(235,235,245,0.55)',
+                                    }}>
+                                        {readingMap.get(choice)}
+                                    </span>
+                                )}
                             </button>
                         )
                     })}

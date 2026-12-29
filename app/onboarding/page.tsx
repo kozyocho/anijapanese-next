@@ -150,7 +150,13 @@ export default function OnboardingPage() {
     if (screen === 'welcome') {
         return (
             <div style={{ minHeight: '100dvh', padding: '0 20px 40px', maxWidth: '480px', margin: '0 auto' }}>
-                <div style={{ padding: '28px 0 0', textAlign: 'center' }}>
+                <button
+                    onClick={() => router.push('/')}
+                    style={{ background: 'none', border: 'none', color: 'rgba(235,235,245,0.45)', cursor: 'pointer', fontSize: '0.9rem', padding: '20px 0 0', fontFamily: 'inherit' }}
+                >
+                    ← Back
+                </button>
+                <div style={{ padding: '8px 0 0', textAlign: 'center' }}>
                     <div style={{
                         fontSize: '1.4rem', fontWeight: 700, letterSpacing: '-0.02em',
                         background: 'linear-gradient(135deg,#0A84FF,#64D2FF)',
@@ -188,6 +194,12 @@ export default function OnboardingPage() {
         const goalLabel = GOAL_OPTIONS.find(g => g.value === goal)
         return (
             <div style={{ minHeight: '100dvh', display: 'flex', flexDirection: 'column', padding: '0 20px 40px', maxWidth: '480px', margin: '0 auto' }}>
+                <button
+                    onClick={() => router.push('/')}
+                    style={{ background: 'none', border: 'none', color: 'rgba(235,235,245,0.45)', cursor: 'pointer', fontSize: '0.9rem', padding: '20px 0 0', fontFamily: 'inherit' }}
+                >
+                    ← Back
+                </button>
                 <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', textAlign: 'center' }}>
                     <h2 style={{ fontSize: '1.8rem', fontWeight: 700, letterSpacing: '-0.02em', margin: '0 0 20px' }}>
                         Your plan is ready!

@@ -7,6 +7,7 @@ import { ChoiceGrid } from '@/components/ChoiceGrid'
 import { FeedbackOverlay } from '@/components/FeedbackOverlay'
 import { useGuest } from '@/lib/GuestProvider'
 import { LoadingScreen } from '@/components/LoadingScreen'
+import { speakJapanese } from '@/lib/speech'
 
 interface SessionItem {
     content_id: number
@@ -19,27 +20,6 @@ interface SessionItem {
     srsLevel: number
 }
 
-function speakJapanese(text: string) {
-    if (typeof window === 'undefined' || !window.speechSynthesis) return
-    const synth = window.speechSynthesis
-    const utterance = new SpeechSynthesisUtterance(text)
-    utterance.lang = 'ja-JP'
-    utterance.rate = 0.85
-    // Explicitly pick a Japanese voice when available; some browsers
-    // otherwise stay silent or read Japanese with a non-Japanese voice.
-    const jaVoice = synth.getVoices().find(v => v.lang?.toLowerCase().startsWith('ja'))
-    if (jaVoice) utterance.voice = jaVoice
-    synth.resume()
-    if (synth.speaking || synth.pending) {
-        // Chrome can drop an utterance queued immediately after cancel(),
-        // so give it a brief moment before speaking again.
-        synth.cancel()
-        window.setTimeout(() => synth.speak(utterance), 60)
-    } else {
-        // Speak synchronously so iOS Safari keeps the user-gesture context.
-        synth.speak(utterance)
-    }
-}
 
 export default function SessionPage() {
     const { guestId, refreshProfile } = useGuest()
@@ -103,7 +83,7 @@ export default function SessionPage() {
         }
         setShuffledChoices(pool)
         setSelectedChoice(null)
-        speakJapanese(currentItem.japanese)
+        speakJapanese(currentItem.japanese, currentItem.reading)
     }, [currentItem?.content_id]) // eslint-disable-line react-hooks/exhaustive-deps
 
     useEffect(() => {
@@ -288,13 +268,27 @@ export default function SessionPage() {
                             <div style={{ fontSize: '0.75rem', color: 'rgba(235,235,245,0.6)' }}>Incorrect</div>
                         </div>
                     </div>
+                    {isPremium && (
+                        <button
+                            onClick={() => { window.location.href = '/session' }}
+                            style={{
+                                width: '100%', padding: '16px', marginBottom: '10px',
+                                background: '#0A84FF',
+                                border: 'none', borderRadius: '14px',
+                                color: 'white', fontFamily: 'inherit',
+                                fontSize: '1rem', fontWeight: 600, cursor: 'pointer',
+                            }}
+                        >
+                            Keep going — 10 more →
+                        </button>
+                    )}
                     <button
                         onClick={() => router.push('/')}
                         style={{
                             width: '100%', padding: '16px',
-                            background: '#0A84FF',
-                            border: 'none', borderRadius: '14px',
-                            color: 'white', fontFamily: 'inherit',
+                            background: isPremium ? 'transparent' : '#0A84FF',
+                            border: isPremium ? '1.5px solid rgba(84,84,88,0.65)' : 'none', borderRadius: '14px',
+                            color: isPremium ? 'rgba(235,235,245,0.6)' : 'white', fontFamily: 'inherit',
                             fontSize: '1rem', fontWeight: 600, cursor: 'pointer',
                         }}
                     >
@@ -366,7 +360,7 @@ export default function SessionPage() {
             {/* Audio replay button */}
             <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '20px' }}>
                 <button
-                    onClick={() => speakJapanese(currentItem.japanese)}
+                    onClick={() => speakJapanese(currentItem.japanese, currentItem.reading)}
                     style={{
                         background: 'rgba(84,84,88,0.4)',
                         border: '1px solid rgba(84,84,88,0.65)',
