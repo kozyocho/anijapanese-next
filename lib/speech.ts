@@ -94,7 +94,10 @@ export function speakJapanese(text: string, reading?: string | null) {
     if (typeof window === 'undefined' || !window.speechSynthesis) return
     const synth = window.speechSynthesis
     primeVoices(synth)
-    const spoken = reading && /[a-zāīūēō]/i.test(reading) ? romajiToKana(reading) : text
+    const spoken = !reading ? text
+        : /[ぁ-んァ-ヶ]/.test(reading) ? reading
+        : /[a-zāīūēō]/i.test(reading) ? romajiToKana(reading)
+        : text
     const utterance = new SpeechSynthesisUtterance(spoken)
     utterance.lang = 'ja-JP'
     utterance.rate = 0.9
@@ -111,4 +114,63 @@ export function speakJapanese(text: string, reading?: string | null) {
         // Speak synchronously so iOS Safari keeps the user-gesture context.
         synth.speak(utterance)
     }
+}
+
+const KANA_TO_ROMAJI: Record<string, string> = {}
+for (const [romaji, kana] of Object.entries(SYLLABLES)) {
+    // Keep the first (canonical Hepburn) spelling per kana.
+    if (!(kana in KANA_TO_ROMAJI)) KANA_TO_ROMAJI[kana] = romaji
+}
+Object.assign(KANA_TO_ROMAJI, {
+    'ぁ': 'a', 'ぃ': 'i', 'ぅ': 'u', 'ぇ': 'e', 'ぉ': 'o',
+    'ゎ': 'wa', 'を': 'o', 'ん': 'n',
+    'ふぁ': 'fa', 'ふぃ': 'fi', 'ふぇ': 'fe', 'ふぉ': 'fo',
+    'てぃ': 'ti', 'でぃ': 'di', 'とぅ': 'tu', 'どぅ': 'du',
+    'うぃ': 'wi', 'うぇ': 'we', 'うぉ': 'wo',
+    'ゔ': 'vu',
+})
+
+/** Convert kana text to Hepburn romaji for display. */
+export function kanaToRomaji(kana: string): string {
+    // Normalize katakana to hiragana.
+    const s = kana.replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60))
+    let out = ''
+    let i = 0
+    while (i < s.length) {
+        const c = s[i]
+        if (c === 'っ') {
+            // Double the next syllable's initial consonant (tch for ち-row).
+            const next = KANA_TO_ROMAJI[s.slice(i + 1, i + 3)] ?? KANA_TO_ROMAJI[s[i + 1]] ?? ''
+            out += next.startsWith('ch') ? 't' : (next[0] ?? '')
+            i++
+            continue
+        }
+        if (c === 'ー') {
+            // Long-vowel mark: repeat the previous vowel.
+            const last = out[out.length - 1]
+            if (last && 'aiueo'.includes(last)) out += last
+            i++
+            continue
+        }
+        if (c === 'ん') {
+            out += /[bmp]/.test(KANA_TO_ROMAJI[s[i + 1]]?.[0] ?? '') ? 'm' : 'n'
+            i++
+            continue
+        }
+        let matched = false
+        for (const len of [2, 1]) {
+            const romaji = KANA_TO_ROMAJI[s.slice(i, i + len)]
+            if (romaji) { out += romaji; i += len; matched = true; break }
+        }
+        if (!matched) { out += c; i++ }
+    }
+    return out
+}
+
+/**
+ * Romaji for display: scene data stores readings in kana, word data in
+ * romaji. Convert kana readings; pass romaji through unchanged.
+ */
+export function readingToRomaji(reading: string): string {
+    return /[ぁ-んァ-ヶ]/.test(reading) ? kanaToRomaji(reading) : reading
 }

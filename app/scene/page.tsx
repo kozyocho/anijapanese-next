@@ -4,7 +4,7 @@ import { useEffect, useState, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import { useGuest } from '@/lib/GuestProvider'
 import { LoadingScreen } from '@/components/LoadingScreen'
-import { speakJapanese } from '@/lib/speech'
+import { speakJapanese, readingToRomaji } from '@/lib/speech'
 
 interface Distractor {
     phrase: string
@@ -275,7 +275,7 @@ export default function ScenePage() {
                                         fontSize: '0.82rem', fontWeight: 500,
                                         color: 'rgba(235,235,245,0.55)',
                                     }}>
-                                        {readingMap.get(choice)}
+                                        {readingToRomaji(readingMap.get(choice)!)}
                                     </span>
                                 )}
                             </button>
@@ -302,7 +302,7 @@ export default function ScenePage() {
                             {currentItem.correct_phrase}
                         </div>
                         <div style={{ fontSize: '0.85rem', color: 'rgba(235,235,245,0.6)', marginBottom: '6px' }}>
-                            {currentItem.correct_reading}
+                            {readingToRomaji(currentItem.correct_reading)}
                         </div>
                         <div style={{ fontSize: '0.92rem', color: '#EBEBF5' }}>
                             {currentItem.correct_meaning}
@@ -327,7 +327,7 @@ export default function ScenePage() {
                                     fontSize: '0.95rem', fontWeight: 700,
                                     color: d.phrase === selected ? '#FF453A' : '#EBEBF5',
                                 }}>
-                                    {d.phrase} <span style={{ fontWeight: 400, color: 'rgba(235,235,245,0.45)', fontSize: '0.8rem' }}>({d.reading})</span>
+                                    {d.phrase} <span style={{ fontWeight: 400, color: 'rgba(235,235,245,0.45)', fontSize: '0.8rem' }}>({readingToRomaji(d.reading)})</span>
                                 </div>
                                 <div style={{ fontSize: '0.83rem', color: 'rgba(235,235,245,0.6)', marginTop: '2px' }}>
                                     {d.reason}
