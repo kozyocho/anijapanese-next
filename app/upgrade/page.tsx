@@ -14,7 +14,7 @@ const PLANS = [
         price: '$4.99',
         per: '/month',
         badge: null as string | null,
-        features: ['Unlimited new words', 'All 500+ words', 'Scene dialogue quizzes', 'SRS system'],
+        features: ['No daily cap on new words', 'All 1,149 words', 'Unlimited scene quiz sessions', 'SRS reviews included'],
     },
     {
         id: 'annual' as PlanType,
@@ -23,7 +23,7 @@ const PLANS = [
         per: '/year',
         badge: 'Most Popular',
         monthlyEquiv: '$2.50/mo',
-        features: ['Everything in Monthly', '50% cheaper than monthly', 'All future word packs'],
+        features: ['Everything in Monthly', 'About 50% cheaper than paying monthly'],
     },
     {
         id: 'lifetime' as PlanType,
@@ -117,8 +117,38 @@ export default function UpgradePage() {
                     AniJapanese Premium
                 </h1>
                 <p style={{ color: 'rgba(235,235,245,0.6)', fontSize: '0.95rem', margin: 0 }}>
-                    Unlimited words, scene quizzes, and the full SRS system.
+                    Remove the daily limits on new words and scene quizzes.
                 </p>
+            </div>
+
+
+            {/* Free vs Premium comparison */}
+            <div style={{
+                background: '#1C1C1E', border: '1px solid rgba(84,84,88,0.5)',
+                borderRadius: '18px', padding: '20px', marginBottom: '12px',
+            }}>
+                <div style={{ fontWeight: 600, fontSize: '1rem', marginBottom: '4px' }}>Free vs Premium</div>
+                <p style={{ color: 'rgba(235,235,245,0.6)', fontSize: '0.83rem', margin: '0 0 14px', lineHeight: 1.6 }}>
+                    The Free plan needs no account and no credit card. Premium removes the daily limits below.
+                </p>
+                <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr 1fr', gap: '8px 10px', fontSize: '0.8rem' }}>
+                    <div />
+                    <div style={{ fontWeight: 700, color: 'rgba(235,235,245,0.6)' }}>Free</div>
+                    <div style={{ fontWeight: 700, color: '#409CFF' }}>Premium</div>
+                    {[
+                        ['New words', '5 per day', 'No daily cap'],
+                        ['Scene quizzes', '3 per day', 'Unlimited sessions (10 per session)'],
+                        ['Example sentences & genre tags', 'Included', 'Included'],
+                        ['SRS reviews', 'Included', 'Included'],
+                        ['Account needed to start', 'No', 'Sign in to purchase'],
+                    ].map(([label, free, premium]) => (
+                        <div key={label} style={{ display: 'contents' }}>
+                            <div style={{ color: 'rgba(235,235,245,0.85)', fontWeight: 600 }}>{label}</div>
+                            <div style={{ color: 'rgba(235,235,245,0.6)' }}>{free}</div>
+                            <div style={{ color: 'rgba(235,235,245,0.85)' }}>{premium}</div>
+                        </div>
+                    ))}
+                </div>
             </div>
 
             {errorMsg && (
@@ -261,11 +291,28 @@ export default function UpgradePage() {
                             </div>
                         )
                     })}
-                    <p style={{ textAlign: 'center', fontSize: '0.78rem', color: 'rgba(235,235,245,0.3)', margin: '4px 0 0' }}>
-                        Secure payment via Stripe · Cancel anytime
+                    <p style={{ textAlign: 'center', fontSize: '0.78rem', color: 'rgba(235,235,245,0.45)', margin: '8px 0 0', lineHeight: 1.7 }}>
+                        Secure payment via Stripe. Monthly and Annual are subscriptions that renew
+                        automatically; you can cancel anytime and keep access until the end of the
+                        paid period. Lifetime is a one-time payment — no subscription, nothing to cancel.
+                    </p>
+                    <p style={{ textAlign: 'center', fontSize: '0.78rem', color: 'rgba(235,235,245,0.45)', margin: '8px 0 0', lineHeight: 1.7 }}>
+                        Because this is a digital service, payments already made are in principle
+                        non-refundable. If a technical issue prevents you from using the service,
+                        please contact us — see the Terms for details.
                     </p>
                 </>
             )}
+
+            {/* Legal links */}
+            <div style={{
+                display: 'flex', justifyContent: 'center', gap: '18px', flexWrap: 'wrap',
+                margin: '24px 0 0', fontSize: '0.78rem',
+            }}>
+                <Link href="/terms" style={{ color: 'rgba(235,235,245,0.45)', textDecoration: 'underline' }}>Terms of Service</Link>
+                <Link href="/privacy" style={{ color: 'rgba(235,235,245,0.45)', textDecoration: 'underline' }}>Privacy Policy</Link>
+                <Link href="/tokushoho" style={{ color: 'rgba(235,235,245,0.45)', textDecoration: 'underline' }}>Specified Commercial Transactions Act</Link>
+            </div>
         </div>
     )
 }
