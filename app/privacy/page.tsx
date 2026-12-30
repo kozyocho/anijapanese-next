@@ -8,17 +8,17 @@ export default function PrivacyPage() {
             <Link href="/" style={{ fontSize: '0.85rem', color: 'rgba(235,235,245,0.45)', textDecoration: 'none' }}>← Back</Link>
 
             <h1 style={{ fontSize: '1.8rem', fontWeight: 700, letterSpacing: '-0.02em', margin: '32px 0 4px' }}>Privacy Policy</h1>
-            <p style={{ color: 'rgba(235,235,245,0.45)', fontSize: '0.85rem', marginBottom: '40px' }}>Last updated: July 3, 2026</p>
+            <p style={{ color: 'rgba(235,235,245,0.45)', fontSize: '0.85rem', marginBottom: '40px' }}>Last updated: December 30, 2026</p>
 
             <Section title="1. Overview">
                 AniJapanese ("we", "us", or "our") is operated by an individual developer based in Japan. This Privacy Policy explains what information we collect, how we use it, and your rights regarding your data.
             </Section>
 
             <Section title="2. Information We Collect">
-                <b>Account information:</b> When you sign in, we collect your email address and account identifiers via Clerk (our authentication provider).<br /><br />
+                <b>Account information:</b> When you sign in, we collect your email address and account identifiers through Supabase Auth (our authentication provider). You can sign in with your Google account (Google OAuth) or with an email sign-in link; if you use Google sign-in, Google shares your email address and basic profile information with us to create and identify your account.<br /><br />
                 <b>Payment information:</b> Payments are processed by Stripe. We never store your credit card number or payment details on our servers. Stripe may retain payment data in accordance with their own privacy policy.<br /><br />
-                <b>Usage data:</b> We store your learning progress (words studied, SRS intervals, streak counts) in our database (Supabase) to provide the core service.<br /><br />
-                <b>Technical data:</b> Standard server logs may include IP addresses and browser information, retained only for security and debugging purposes.
+                <b>Usage data:</b> We store your learning progress (words studied, SRS intervals, streak counts) in our database (Supabase) to provide the core service. If you use the service as a guest without signing in, your progress is stored under a guest identifier kept in your browser.<br /><br />
+                <b>Technical data:</b> Standard server logs may include IP addresses and browser information, retained only for security and debugging purposes. We also use Vercel Web Analytics to measure site usage in aggregate (such as pages visited, referring sites, and device and browser types).
             </Section>
 
             <Section title="3. How We Use Your Information">
@@ -36,10 +36,10 @@ export default function PrivacyPage() {
             <Section title="4. Third-Party Services">
                 We use the following third-party services, each with their own privacy policies:
                 <ul style={{ paddingLeft: '20px', marginTop: '8px', lineHeight: 2, color: 'rgba(235,235,245,0.6)' }}>
-                    <li><b style={{ color: '#FFFFFF' }}>Clerk</b> (clerk.com) — Authentication and account management</li>
+                    <li><b style={{ color: '#FFFFFF' }}>Supabase</b> (supabase.com) — Authentication (Supabase Auth) and database storage</li>
+                    <li><b style={{ color: '#FFFFFF' }}>Google</b> (google.com) — Sign-in via Google OAuth, if you choose that option</li>
                     <li><b style={{ color: '#FFFFFF' }}>Stripe</b> (stripe.com) — Payment processing</li>
-                    <li><b style={{ color: '#FFFFFF' }}>Supabase</b> (supabase.com) — Database and data storage</li>
-                    <li><b style={{ color: '#FFFFFF' }}>Vercel</b> (vercel.com) — Hosting and infrastructure</li>
+                    <li><b style={{ color: '#FFFFFF' }}>Vercel</b> (vercel.com) — Hosting, infrastructure, and website analytics (Vercel Web Analytics)</li>
                 </ul>
             </Section>
 
