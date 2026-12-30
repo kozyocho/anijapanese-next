@@ -991,7 +991,7 @@ function Dashboard({ guestId, profile, isPremium, showUpgradeSuccess }: {
                     ))}
                 </div>
 
-                <Link href={isPremium ? '/scene' : '/upgrade'} style={{
+                <Link href="/scene" style={{
                     display: 'block', padding: '16px 18px', marginBottom: '16px',
                     background: '#1C1C1E',
                     border: '1px solid rgba(10,132,255,0.3)',
@@ -1004,7 +1004,7 @@ function Dashboard({ guestId, profile, isPremium, showUpgradeSuccess }: {
                             marginLeft: '8px', fontSize: '0.65rem', fontWeight: 600,
                             background: 'rgba(10,132,255,0.25)', color: '#409CFF',
                             padding: '2px 8px', borderRadius: '99px', verticalAlign: 'middle',
-                        }}>Premium</span>
+                        }}>3 free/day</span>
                     )}
                     <div style={{ fontSize: '0.75rem', color: 'rgba(235,235,245,0.6)', fontWeight: 500, marginTop: '4px' }}>
                         Pick the natural line for each anime-style scene
