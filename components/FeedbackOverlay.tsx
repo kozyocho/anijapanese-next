@@ -9,6 +9,8 @@ interface Props {
     kana?: string
     animeTag?: string | null
     dontKnow?: boolean
+    exampleJp?: string | null
+    exampleEn?: string | null
 }
 
 const CORRECT_MSGS = [
@@ -25,7 +27,7 @@ function pick<T>(arr: T[], seed: string) {
     return arr[h % arr.length]
 }
 
-export function FeedbackOverlay({ isCorrect, word, reading, correctAnswer, onNext, kana, animeTag, dontKnow }: Props) {
+export function FeedbackOverlay({ isCorrect, word, reading, correctAnswer, onNext, kana, animeTag, dontKnow, exampleJp, exampleEn }: Props) {
     const msg = isCorrect
         ? pick(CORRECT_MSGS, word)
         : dontKnow
@@ -64,6 +66,20 @@ export function FeedbackOverlay({ isCorrect, word, reading, correctAnswer, onNex
                         {' '}means{' '}
                         <span style={{ color: accent, fontWeight: 700 }}>{correctAnswer}</span>
                     </div>
+                    {exampleJp && (
+                        <div style={{
+                            background: 'rgba(255,255,255,0.05)',
+                            border: '1px solid rgba(255,255,255,0.1)',
+                            borderRadius: '12px',
+                            padding: '10px 14px',
+                            marginBottom: '10px',
+                        }}>
+                            <div style={{ fontSize: '1rem', color: '#FFFFFF', lineHeight: 1.6 }}>{exampleJp}</div>
+                            {exampleEn && (
+                                <div style={{ fontSize: '0.85rem', color: 'rgba(235,235,245,0.55)', lineHeight: 1.5, marginTop: '2px' }}>{exampleEn}</div>
+                            )}
+                        </div>
+                    )}
                     {animeTag && (
                         <div style={{ fontSize: '0.8rem', color: '#DA8FFF', marginBottom: '12px' }}>
                             You&apos;ll hear this in: {animeTag}

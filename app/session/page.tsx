@@ -16,6 +16,8 @@ interface SessionItem {
     english: string
     category: string
     anime_tag: string | null
+    example_jp?: string | null
+    example_en?: string | null
     isReview: boolean
     srsLevel: number
 }
@@ -522,6 +524,8 @@ export default function SessionPage() {
                     reading={currentItem.reading}
                     kana={romajiToKana(currentItem.reading)}
                     animeTag={currentItem.anime_tag}
+                    exampleJp={currentItem.example_jp}
+                    exampleEn={currentItem.example_en}
                     correctAnswer={currentItem.english}
                     onNext={handleNext}
                 />

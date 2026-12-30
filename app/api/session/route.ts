@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 import type { Database } from '@/types/database'
 import { getAuthUserId } from '@/lib/auth-server'
+import { getExampleSentence } from '@/lib/example-sentences'
 
 const GRADUATED_LEVEL = 7 // level 7 = graduated, never due again
 
@@ -28,6 +29,8 @@ interface SessionItem {
     category: string
     anime_tag: string | null
     frequency_score: number
+    example_jp: string | null
+    example_en: string | null
     isReview: boolean
     srsLevel: number
 }
@@ -38,6 +41,18 @@ const adminClient = createClient<Database>(
 )
 
 const FREE_DAILY_NEW_LIMIT = 5
+
+// Merge static example sentence / genre tag (lib/example-sentences.ts).
+// DB anime_tag wins when present; the static tag fills the (common) nulls.
+function enrich(detail: VocabDetail): Omit<SessionItem, 'isReview' | 'srsLevel'> {
+    const ex = getExampleSentence(detail.japanese)
+    return {
+        ...detail,
+        anime_tag: detail.anime_tag ?? ex?.anime_tag ?? null,
+        example_jp: ex?.example_jp ?? null,
+        example_en: ex?.example_en ?? null,
+    }
+}
 
 export async function GET(req: NextRequest) {
     const { searchParams } = new URL(req.url)
@@ -136,7 +151,7 @@ export async function GET(req: NextRequest) {
         for (const srs of dueSrs) {
             const detail = vocabMap.get(srs.content_id)
             if (!detail) continue
-            items.push({ ...detail, isReview: true, srsLevel: srs.level })
+            items.push({ ...enrich(detail), isReview: true, srsLevel: srs.level })
             usedIds.add(srs.content_id)
         }
     }
@@ -199,7 +214,7 @@ export async function GET(req: NextRequest) {
             if (excludeIds.includes(v.content_id)) continue
 
             const { contents: _contents, ...detail } = v as VocabDetail & { contents?: unknown }
-            items.push({ ...detail, isReview: false, srsLevel: 0 })
+            items.push({ ...enrich(detail), isReview: false, srsLevel: 0 })
             usedIds.add(v.content_id)
             added++
         }
