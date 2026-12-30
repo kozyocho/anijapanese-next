@@ -7,7 +7,7 @@ import { ChoiceGrid } from '@/components/ChoiceGrid'
 import { FeedbackOverlay } from '@/components/FeedbackOverlay'
 import { useGuest } from '@/lib/GuestProvider'
 import { LoadingScreen } from '@/components/LoadingScreen'
-import { speakJapanese } from '@/lib/speech'
+import { speakJapanese, romajiToKana } from '@/lib/speech'
 
 interface SessionItem {
     content_id: number
@@ -28,7 +28,10 @@ export default function SessionPage() {
     const [items, setItems] = useState<SessionItem[]>([])
     const [distractors, setDistractors] = useState<Record<number, string[]>>({})
     const [index, setIndex] = useState(0)
-    const [feedback, setFeedback] = useState<{ isCorrect: boolean } | null>(null)
+    const [feedback, setFeedback] = useState<{ isCorrect: boolean; dontKnow?: boolean } | null>(null)
+    const [autoPlay, setAutoPlay] = useState(true)
+    const [showReading, setShowReading] = useState(true)
+    const [speaking, setSpeaking] = useState(false)
     const [results, setResults] = useState<{ correct: number; total: number }>({ correct: 0, total: 0 })
     const [done, setDone] = useState(false)
     const [loading, setLoading] = useState(true)
@@ -42,6 +45,34 @@ export default function SessionPage() {
     // Guards against double-answering the same card (e.g. tapping a choice
     // after "I don't know", or fast double taps) before state updates land.
     const answeredRef = useRef(false)
+    const autoPlayRef = useRef(true)
+    useEffect(() => { autoPlayRef.current = autoPlay }, [autoPlay])
+
+    // Restore audio/reading preferences
+    useEffect(() => {
+        try {
+            setAutoPlay(localStorage.getItem('anijp_autoplay') !== 'off')
+            setShowReading(localStorage.getItem('anijp_show_reading') !== 'off')
+        } catch { /* private mode etc. */ }
+    }, [])
+
+    function toggleAutoPlay() {
+        setAutoPlay(v => {
+            try { localStorage.setItem('anijp_autoplay', v ? 'off' : 'on') } catch { }
+            return !v
+        })
+    }
+    function toggleReading() {
+        setShowReading(v => {
+            try { localStorage.setItem('anijp_show_reading', v ? 'off' : 'on') } catch { }
+            return !v
+        })
+    }
+    function playAudio() {
+        if (!currentItem) return
+        setSpeaking(true)
+        speakJapanese(currentItem.japanese, currentItem.reading, () => setSpeaking(false))
+    }
 
     // Load session — free users get the API-enforced daily limit (5 new words/day)
     useEffect(() => {
@@ -88,7 +119,10 @@ export default function SessionPage() {
         setShuffledChoices(pool)
         setSelectedChoice(null)
         answeredRef.current = false
-        speakJapanese(currentItem.japanese, currentItem.reading)
+        if (autoPlayRef.current) {
+            setSpeaking(true)
+            speakJapanese(currentItem.japanese, currentItem.reading, () => setSpeaking(false))
+        }
     }, [currentItem?.content_id]) // eslint-disable-line react-hooks/exhaustive-deps
 
     useEffect(() => {
@@ -108,13 +142,13 @@ export default function SessionPage() {
         // Mark as answered so ChoiceGrid disables and highlights the correct
         // answer; the sentinel never matches a real choice.
         setSelectedChoice('__dont_know__')
-        handleAnswer(false)
+        handleAnswer(false, true)
     }
 
-    const handleAnswer = useCallback(async (isCorrect: boolean) => {
+    const handleAnswer = useCallback(async (isCorrect: boolean, dontKnow = false) => {
         if (answeredRef.current) return
         answeredRef.current = true
-        setFeedback({ isCorrect })
+        setFeedback({ isCorrect, dontKnow })
         // Count the result locally right away so the score never depends on
         // network timing or success.
         setResults(r => ({
@@ -359,7 +393,34 @@ export default function SessionPage() {
                     <div style={{ fontSize: '0.85rem', color: 'rgba(235,235,245,0.45)', fontWeight: 600 }}>
                         {index + 1} / {items.length}
                     </div>
-                    <div style={{ width: '24px' }} />
+                    <div style={{ display: 'flex', gap: '6px' }}>
+                        <button
+                            onClick={toggleAutoPlay}
+                            title={autoPlay ? 'Auto-play audio: on' : 'Auto-play audio: off'}
+                            style={{
+                                background: autoPlay ? 'rgba(10,132,255,0.15)' : 'transparent',
+                                border: '1px solid rgba(84,84,88,0.65)', borderRadius: '99px',
+                                color: autoPlay ? '#409CFF' : 'rgba(235,235,245,0.45)',
+                                fontSize: '0.72rem', fontWeight: 700, cursor: 'pointer',
+                                fontFamily: 'inherit', padding: '4px 10px',
+                            }}
+                        >
+                            {autoPlay ? '🔊 Auto' : '🔇 Auto'}
+                        </button>
+                        <button
+                            onClick={toggleReading}
+                            title={showReading ? 'Reading: shown' : 'Reading: hidden (recall practice)'}
+                            style={{
+                                background: showReading ? 'rgba(10,132,255,0.15)' : 'transparent',
+                                border: '1px solid rgba(84,84,88,0.65)', borderRadius: '99px',
+                                color: showReading ? '#409CFF' : 'rgba(235,235,245,0.45)',
+                                fontSize: '0.72rem', fontWeight: 700, cursor: 'pointer',
+                                fontFamily: 'inherit', padding: '4px 10px',
+                            }}
+                        >
+                            {showReading ? 'Reading on' : 'Reading off'}
+                        </button>
+                    </div>
                 </div>
                 <div style={{ height: '4px', background: 'rgba(84,84,88,0.5)', borderRadius: '99px' }}>
                     <div style={{
@@ -379,15 +440,17 @@ export default function SessionPage() {
                     reading={currentItem.reading}
                     category={currentItem.category}
                     isReview={currentItem.isReview}
+                    animeTag={currentItem.anime_tag}
+                    hideReading={!showReading && !feedback}
                 />
             </div>
 
             {/* Audio replay button */}
             <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '20px' }}>
                 <button
-                    onClick={() => speakJapanese(currentItem.japanese, currentItem.reading)}
+                    onClick={playAudio}
                     style={{
-                        background: 'rgba(84,84,88,0.4)',
+                        background: speaking ? 'rgba(10,132,255,0.25)' : 'rgba(84,84,88,0.4)',
                         border: '1px solid rgba(84,84,88,0.65)',
                         borderRadius: '99px',
                         color: 'rgba(235,235,245,0.6)',
@@ -401,7 +464,7 @@ export default function SessionPage() {
                         gap: '6px',
                     }}
                 >
-                    Play audio again
+                    {speaking ? '♪ Playing…' : 'Play audio again'}
                 </button>
             </div>
 
@@ -454,8 +517,11 @@ export default function SessionPage() {
             {feedback && (
                 <FeedbackOverlay
                     isCorrect={feedback.isCorrect}
+                    dontKnow={feedback.dontKnow}
                     word={currentItem.japanese}
                     reading={currentItem.reading}
+                    kana={romajiToKana(currentItem.reading)}
+                    animeTag={currentItem.anime_tag}
                     correctAnswer={currentItem.english}
                     onNext={handleNext}
                 />

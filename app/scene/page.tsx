@@ -36,18 +36,33 @@ export default function ScenePage() {
     const [loading, setLoading] = useState(true)
     const [sessionStart] = useState<number>(() => Date.now())
     const [shuffledChoices, setShuffledChoices] = useState<string[]>([])
+    const [freeSample, setFreeSample] = useState<{ limit: number; remaining: number } | null>(null)
+    const [sampleExhausted, setSampleExhausted] = useState(false)
+    const [loadError, setLoadError] = useState(false)
+    const [speaking, setSpeaking] = useState(false)
 
     useEffect(() => {
         if (!guestId) return
         let cancelled = false
         async function init() {
-            const res = await fetch(`/api/scene-session?userId=${guestId}`)
-            const data = await res.json()
-            if (cancelled) return
-            if (data.premiumRequired) { router.replace('/'); return }
-            if (!data.items?.length) { router.push('/'); return }
-            setItems(data.items)
-            setLoading(false)
+            try {
+                const res = await fetch(`/api/scene-session?userId=${guestId}`)
+                if (!res.ok) throw new Error(`scene ${res.status}`)
+                const data = await res.json()
+                if (cancelled) return
+                if (data.sampleExhausted || data.premiumRequired) {
+                    setSampleExhausted(true)
+                    setLoading(false)
+                    return
+                }
+                if (!data.items?.length) { router.push('/'); return }
+                setFreeSample(data.freeSample ?? null)
+                setItems(data.items)
+                setLoading(false)
+            } catch (err) {
+                console.error('Scene load error:', err)
+                if (!cancelled) { setLoadError(true); setLoading(false) }
+            }
         }
         init()
         return () => { cancelled = true }
@@ -76,7 +91,8 @@ export default function ScenePage() {
         if (selected || !currentItem || !guestId) return
         setSelected(choice)
         const isCorrect = choice === currentItem.correct_phrase
-        speakJapanese(currentItem.correct_phrase, currentItem.correct_reading)
+        setSpeaking(true)
+        speakJapanese(currentItem.correct_phrase, currentItem.correct_reading, () => setSpeaking(false))
         setResults(r => ({ correct: r.correct + (isCorrect ? 1 : 0), total: r.total + 1 }))
 
         await fetch('/api/scene-answer', {
@@ -125,6 +141,44 @@ export default function ScenePage() {
 
     if (loading) return <LoadingScreen message="Setting the scene..." />
 
+    if (loadError) {
+        return (
+            <div style={{ minHeight: '100dvh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px' }}>
+                <div style={{ maxWidth: '400px', width: '100%', textAlign: 'center' }}>
+                    <div style={{ fontSize: '1.8rem', fontWeight: 700, marginBottom: '8px' }}>Couldn&apos;t load the scene</div>
+                    <div style={{ color: 'rgba(235,235,245,0.6)', marginBottom: '24px', lineHeight: 1.6 }}>
+                        Something went wrong on our side — please try again in a moment.
+                    </div>
+                    <button onClick={() => window.location.reload()} style={{ width: '100%', padding: '16px', marginBottom: '10px', background: '#0A84FF', border: 'none', borderRadius: '14px', color: 'white', fontFamily: 'inherit', fontSize: '1rem', fontWeight: 600, cursor: 'pointer' }}>
+                        Try again
+                    </button>
+                    <button onClick={() => router.push('/')} style={{ width: '100%', padding: '14px', background: 'transparent', border: '1.5px solid rgba(84,84,88,0.65)', borderRadius: '14px', color: 'rgba(235,235,245,0.45)', fontFamily: 'inherit', fontSize: '0.9rem', fontWeight: 600, cursor: 'pointer' }}>
+                        Back to Home
+                    </button>
+                </div>
+            </div>
+        )
+    }
+
+    if (sampleExhausted) {
+        return (
+            <div style={{ minHeight: '100dvh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px' }}>
+                <div style={{ maxWidth: '400px', width: '100%', textAlign: 'center' }}>
+                    <div style={{ fontSize: '1.8rem', fontWeight: 700, marginBottom: '8px' }}>That&apos;s today&apos;s free scenes</div>
+                    <div style={{ color: 'rgba(235,235,245,0.6)', marginBottom: '24px', lineHeight: 1.6 }}>
+                        You used your 3 free Scene Quizzes for today. Come back tomorrow — or go unlimited with Premium.
+                    </div>
+                    <button onClick={() => router.push('/upgrade')} style={{ width: '100%', padding: '16px', marginBottom: '10px', background: '#0A84FF', border: 'none', borderRadius: '14px', color: 'white', fontFamily: 'inherit', fontSize: '1rem', fontWeight: 600, cursor: 'pointer' }}>
+                        Unlock unlimited Scene Quizzes →
+                    </button>
+                    <button onClick={() => router.push('/')} style={{ width: '100%', padding: '14px', background: 'transparent', border: '1.5px solid rgba(84,84,88,0.65)', borderRadius: '14px', color: 'rgba(235,235,245,0.45)', fontFamily: 'inherit', fontSize: '0.9rem', fontWeight: 600, cursor: 'pointer' }}>
+                        Back to Home
+                    </button>
+                </div>
+            </div>
+        )
+    }
+
     if (done) {
         const acc = Math.round((results.correct / results.total) * 100)
         return (
@@ -152,13 +206,27 @@ export default function ScenePage() {
                             <div style={{ fontSize: '0.75rem', color: 'rgba(235,235,245,0.6)' }}>Incorrect</div>
                         </div>
                     </div>
+                    {freeSample && (
+                        <button
+                            onClick={() => router.push('/upgrade')}
+                            style={{
+                                width: '100%', padding: '16px', marginBottom: '10px',
+                                background: '#0A84FF',
+                                border: 'none', borderRadius: '14px',
+                                color: 'white', fontFamily: 'inherit',
+                                fontSize: '1rem', fontWeight: 600, cursor: 'pointer',
+                            }}
+                        >
+                            That was your free sample — go unlimited →
+                        </button>
+                    )}
                     <button
                         onClick={() => router.push('/')}
                         style={{
                             width: '100%', padding: '16px',
-                            background: '#0A84FF',
-                            border: 'none', borderRadius: '14px',
-                            color: 'white', fontFamily: 'inherit',
+                            background: freeSample ? 'transparent' : '#0A84FF',
+                            border: freeSample ? '1.5px solid rgba(84,84,88,0.65)' : 'none', borderRadius: '14px',
+                            color: freeSample ? 'rgba(235,235,245,0.6)' : 'white', fontFamily: 'inherit',
                             fontSize: '1rem', fontWeight: 600, cursor: 'pointer',
                         }}
                     >
@@ -202,6 +270,17 @@ export default function ScenePage() {
                     }} />
                 </div>
             </div>
+
+            {freeSample && (
+                <div style={{
+                    textAlign: 'center', fontSize: '0.8rem', fontWeight: 600,
+                    color: '#409CFF', background: 'rgba(10,132,255,0.1)',
+                    border: '1px solid rgba(10,132,255,0.25)', borderRadius: '99px',
+                    padding: '6px 14px', marginBottom: '16px',
+                }}>
+                    Free sample · {freeSample.remaining} of {freeSample.limit} Scene Quizzes today
+                </div>
+            )}
 
             {/* Scene card */}
             <div key={currentItem.id} style={{ animation: 'fadeIn 0.25s ease both' }}>
@@ -304,9 +383,23 @@ export default function ScenePage() {
                         <div style={{ fontSize: '0.85rem', color: 'rgba(235,235,245,0.6)', marginBottom: '6px' }}>
                             {readingToRomaji(currentItem.correct_reading)}
                         </div>
-                        <div style={{ fontSize: '0.92rem', color: '#EBEBF5' }}>
+                        <div style={{ fontSize: '0.92rem', color: '#EBEBF5', marginBottom: '12px' }}>
                             {currentItem.correct_meaning}
                         </div>
+                        <button
+                            onClick={() => {
+                                setSpeaking(true)
+                                speakJapanese(currentItem.correct_phrase, currentItem.correct_reading, () => setSpeaking(false))
+                            }}
+                            style={{
+                                background: speaking ? 'rgba(10,132,255,0.25)' : 'rgba(84,84,88,0.4)',
+                                border: '1px solid rgba(84,84,88,0.65)', borderRadius: '99px',
+                                color: 'rgba(235,235,245,0.75)', fontSize: '0.82rem', fontWeight: 600,
+                                cursor: 'pointer', fontFamily: 'inherit', padding: '7px 18px',
+                            }}
+                        >
+                            {speaking ? '♪ Playing…' : '🔊 Hear it again'}
+                        </button>
                     </div>
 
                     {/* Why the others are wrong */}
