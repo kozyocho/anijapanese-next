@@ -6,6 +6,9 @@ interface Props {
     reading: string
     correctAnswer: string
     onNext: () => void
+    kana?: string
+    animeTag?: string | null
+    dontKnow?: boolean
 }
 
 const CORRECT_MSGS = [
@@ -15,17 +18,19 @@ const CORRECT_MSGS = [
     "That's it! Keep going!",
     "You knew that one!",
 ]
-const WRONG_MSGS = [
-    "Almost! Remember this one.",
-    "Not quite — it'll come back around.",
-    "Close! Let it sink in.",
-    "Oops! Don't worry, we'll review it.",
-]
+// Deterministic pick (by word) so the message doesn't change on re-render.
+function pick<T>(arr: T[], seed: string) {
+    let h = 0
+    for (const c of seed) h = (h * 31 + c.charCodeAt(0)) >>> 0
+    return arr[h % arr.length]
+}
 
-function random<T>(arr: T[]) { return arr[Math.floor(Math.random() * arr.length)] }
-
-export function FeedbackOverlay({ isCorrect, word, reading, correctAnswer, onNext }: Props) {
-    const msg = isCorrect ? random(CORRECT_MSGS) : random(WRONG_MSGS)
+export function FeedbackOverlay({ isCorrect, word, reading, correctAnswer, onNext, kana, animeTag, dontKnow }: Props) {
+    const msg = isCorrect
+        ? pick(CORRECT_MSGS, word)
+        : dontKnow
+            ? "No worries — here's the answer."
+            : "Not quite — here's the answer. It'll come back for review."
     const accent = isCorrect ? '#30D158' : '#FF453A'
     const bg = isCorrect ? '#071f18' : '#1f0707'
 
@@ -52,12 +57,19 @@ export function FeedbackOverlay({ isCorrect, word, reading, correctAnswer, onNex
                     <div style={{ fontSize: '1.2rem', fontWeight: 600, color: accent, marginBottom: '8px' }}>
                         {msg}
                     </div>
-                    <div style={{ fontSize: '0.88rem', color: 'rgba(235,235,245,0.45)', marginBottom: '16px' }}>
-                        <span style={{ color: '#FFFFFF', fontWeight: 700 }}>{word}</span>
-                        {reading && <span style={{ color: 'rgba(235,235,245,0.3)' }}> ({reading})</span>}
+                    <div style={{ fontSize: '0.95rem', color: 'rgba(235,235,245,0.6)', marginBottom: '6px', lineHeight: 1.6 }}>
+                        <span style={{ color: '#FFFFFF', fontWeight: 700, fontSize: '1.15rem' }}>{word}</span>
+                        {kana && <span style={{ color: 'rgba(235,235,245,0.75)' }}> {kana}</span>}
+                        {reading && <span style={{ color: 'rgba(235,235,245,0.4)' }}> ({reading})</span>}
                         {' '}means{' '}
                         <span style={{ color: accent, fontWeight: 700 }}>{correctAnswer}</span>
                     </div>
+                    {animeTag && (
+                        <div style={{ fontSize: '0.8rem', color: '#DA8FFF', marginBottom: '12px' }}>
+                            You&apos;ll hear this in: {animeTag}
+                        </div>
+                    )}
+                    <div style={{ marginBottom: '10px' }} />
                     <button
                         onClick={(e) => { e.stopPropagation(); onNext() }}
                         style={{

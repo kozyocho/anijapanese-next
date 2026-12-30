@@ -3,7 +3,7 @@ import { createClient } from '@supabase/supabase-js'
 import type { Database } from '@/types/database'
 import { getAuthUserId } from '@/lib/auth-server'
 
-const SRS_INTERVALS_DAYS = [1, 3, 7, 14] // level 1→4
+const GRADUATED_LEVEL = 7 // level 7 = graduated, never due again
 
 interface VocabDetail {
     content_id: number
@@ -106,6 +106,7 @@ export async function GET(req: NextRequest) {
         .from('user_srs_progress')
         .select('content_id, level')
         .eq('user_id', userId)
+        .lt('level', GRADUATED_LEVEL)
         .lte('next_review_at', new Date().toISOString())
         .order('next_review_at', { ascending: true })
         .limit(10)
@@ -118,6 +119,7 @@ export async function GET(req: NextRequest) {
         .from('user_srs_progress')
         .select('*', { count: 'exact', head: true })
         .eq('user_id', userId)
+        .lt('level', GRADUATED_LEVEL)
         .lte('next_review_at', new Date().toISOString())
     const reviewDueCount = reviewDueTotal ?? dueSrs.length
 

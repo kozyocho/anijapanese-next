@@ -5,9 +5,11 @@ interface Props {
     reading: string
     category: string
     isReview: boolean
+    animeTag?: string | null
+    hideReading?: boolean
 }
 
-export function WordCard({ word, reading, category, isReview }: Props) {
+export function WordCard({ word, reading, category, isReview, animeTag, hideReading }: Props) {
     return (
         <div
             style={{
@@ -39,6 +41,15 @@ export function WordCard({ word, reading, category, isReview }: Props) {
                 }}>
                     {category}
                 </span>
+                {animeTag && (
+                    <span style={{
+                        fontSize: '0.7rem', fontWeight: 700, letterSpacing: '0.08em',
+                        background: 'rgba(191,90,242,0.15)', border: '1px solid rgba(191,90,242,0.35)',
+                        color: '#DA8FFF', borderRadius: '99px', padding: '3px 10px',
+                    }}>
+                        Anime: {animeTag}
+                    </span>
+                )}
             </div>
 
             {/* Japanese word */}
@@ -52,9 +63,9 @@ export function WordCard({ word, reading, category, isReview }: Props) {
                 {word}
             </div>
 
-            {/* Reading */}
-            <div style={{ fontSize: '1.1rem', color: 'rgba(235,235,245,0.6)', fontWeight: 500 }}>
-                {reading}
+            {/* Reading (can be hidden for recall practice) */}
+            <div style={{ fontSize: '1.1rem', color: 'rgba(235,235,245,0.6)', fontWeight: 500, minHeight: '1.4em' }}>
+                {hideReading ? '· · ·' : reading}
             </div>
         </div>
     )

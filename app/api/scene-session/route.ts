@@ -8,6 +8,7 @@ const adminClient = createClient(
 )
 
 const SESSION_SIZE = 10
+const FREE_SAMPLE_PER_DAY = 3
 
 export async function GET(req: NextRequest) {
     const { searchParams } = new URL(req.url)
@@ -21,12 +22,35 @@ export async function GET(req: NextRequest) {
         .eq('id', userId)
         .single()
 
-    if (!profileRow?.is_premium) {
-        return NextResponse.json({ premiumRequired: true, items: [] })
+    const isPremium = !!profileRow?.is_premium
+
+    // Free users get a daily sample so they can feel the value before
+    // paying. There is no per-day counter table, so today's usage is
+    // approximated by scene results last answered today (distinct
+    // quizzes); the client also shows the remaining count.
+    let freeRemaining = FREE_SAMPLE_PER_DAY
+    if (!isPremium) {
+        const todayStart = new Date()
+        todayStart.setHours(0, 0, 0, 0)
+        const { count } = await adminClient
+            .from('user_scene_results')
+            .select('*', { count: 'exact', head: true })
+            .eq('user_id', userId)
+            .gte('last_answered_at', todayStart.toISOString())
+        freeRemaining = Math.max(0, FREE_SAMPLE_PER_DAY - (count ?? 0))
+        if (freeRemaining === 0) {
+            return NextResponse.json({
+                premiumRequired: true,
+                sampleExhausted: true,
+                items: [],
+                isPremium,
+                freeSample: { limit: FREE_SAMPLE_PER_DAY, remaining: 0 },
+            })
+        }
     }
 
     // Map JLPT level → difficulty (5=N5 easiest → 1=N1 hardest)
-    const jlpt = profileRow.jlpt_level ?? 5
+    const jlpt = profileRow?.jlpt_level ?? 5
     const difficulty = jlpt >= 4 ? 'beginner' : jlpt === 3 ? 'intermediate' : 'advanced'
 
     const { data: quizzes } = await adminClient
@@ -54,7 +78,13 @@ export async function GET(req: NextRequest) {
     })
     scored.sort((a, b) => a.score - b.score || a.tiebreak - b.tiebreak)
 
-    const items = scored.slice(0, SESSION_SIZE).map(({ q }) => q)
+    const size = isPremium ? SESSION_SIZE : Math.min(FREE_SAMPLE_PER_DAY, freeRemaining)
+    const items = scored.slice(0, size).map(({ q }) => q)
 
-    return NextResponse.json({ items, difficulty })
+    return NextResponse.json({
+        items,
+        difficulty,
+        isPremium,
+        freeSample: isPremium ? null : { limit: FREE_SAMPLE_PER_DAY, remaining: freeRemaining },
+    })
 }

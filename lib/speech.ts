@@ -90,8 +90,8 @@ function primeVoices(synth: SpeechSynthesis) {
  * Speak Japanese text. Pass the romaji reading when known so kanji
  * are read the way the data intends, not the browser's guess.
  */
-export function speakJapanese(text: string, reading?: string | null) {
-    if (typeof window === 'undefined' || !window.speechSynthesis) return
+export function speakJapanese(text: string, reading?: string | null, onEnd?: () => void) {
+    if (typeof window === 'undefined' || !window.speechSynthesis) { onEnd?.(); return }
     const synth = window.speechSynthesis
     primeVoices(synth)
     const spoken = !reading ? text
@@ -99,6 +99,7 @@ export function speakJapanese(text: string, reading?: string | null) {
         : /[a-zāīūēō]/i.test(reading) ? romajiToKana(reading)
         : text
     const utterance = new SpeechSynthesisUtterance(spoken)
+    if (onEnd) { utterance.onend = onEnd; utterance.onerror = onEnd }
     utterance.lang = 'ja-JP'
     utterance.rate = 0.9
     utterance.pitch = 1

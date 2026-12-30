@@ -2,7 +2,12 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 import { getAuthUserId } from '@/lib/auth-server'
 
-const SRS_INTERVALS = [1, 3, 7, 14]
+// Level 1-6 intervals in days. Answering correctly at level 6 graduates
+// the word (level 7): it leaves the review queue for good instead of
+// coming back every 14 days forever. Existing rows are level 1-4, which
+// map onto the first four intervals unchanged.
+const SRS_INTERVALS = [1, 3, 7, 14, 30, 60]
+const GRADUATED_LEVEL = 7
 
 const adminClient = createClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -46,9 +51,15 @@ export async function POST(req: NextRequest) {
     const now = new Date()
 
     if (isCorrect) {
-        const newLevel = Math.min(currentLevel + 1, 4)
+        const newLevel = Math.min(currentLevel + 1, GRADUATED_LEVEL)
         const nextReview = new Date(now)
-        nextReview.setDate(nextReview.getDate() + SRS_INTERVALS[newLevel - 1])
+        if (newLevel >= GRADUATED_LEVEL) {
+            // Graduated: park it far in the future; the session API also
+            // excludes graduated rows from the due queue.
+            nextReview.setDate(nextReview.getDate() + 3650)
+        } else {
+            nextReview.setDate(nextReview.getDate() + SRS_INTERVALS[newLevel - 1])
+        }
 
         await adminClient.from('user_srs_progress').upsert({
             user_id: userId,
@@ -59,13 +70,23 @@ export async function POST(req: NextRequest) {
         }, { onConflict: 'user_id,content_id' })
 
     } else {
+        // Drop two levels instead of resetting to 1: one slip shouldn't
+        // erase months of progress. The word still comes back tomorrow
+        // (or later today for a brand-new word, so it gets one same-day
+        // retry while it's fresh — a new word answered correctly waits
+        // until tomorrow instead).
+        const newLevel = Math.max(1, currentLevel - 2)
         const nextReview = new Date(now)
-        nextReview.setDate(nextReview.getDate() + 1)
+        if (!isReview && currentLevel === 0) {
+            nextReview.setHours(nextReview.getHours() + 4)
+        } else {
+            nextReview.setDate(nextReview.getDate() + 1)
+        }
 
         await adminClient.from('user_srs_progress').upsert({
             user_id: userId,
             content_id: contentIdNum,
-            level: 1,
+            level: newLevel,
             next_review_at: nextReview.toISOString(),
             last_reviewed_at: now.toISOString(),
         }, { onConflict: 'user_id,content_id' })
