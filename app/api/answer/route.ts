@@ -58,12 +58,6 @@ export async function POST(req: NextRequest) {
             last_reviewed_at: now.toISOString(),
         }, { onConflict: 'user_id,content_id' })
 
-        if (!isReview) {
-            await adminClient.from('user_learned_contents').upsert({
-                user_id: userId,
-                content_id: contentIdNum,
-            }, { onConflict: 'user_id,content_id' })
-        }
     } else {
         const nextReview = new Date(now)
         nextReview.setDate(nextReview.getDate() + 1)
@@ -74,6 +68,17 @@ export async function POST(req: NextRequest) {
             level: 1,
             next_review_at: nextReview.toISOString(),
             last_reviewed_at: now.toISOString(),
+        }, { onConflict: 'user_id,content_id' })
+    }
+
+    // A new word counts against the free daily limit once it has been
+    // attempted, right or wrong. Registering it here (not only on correct
+    // answers) keeps the limit honest and stops the same word reappearing
+    // as "new" later the same day; it returns via SRS review instead.
+    if (!isReview) {
+        await adminClient.from('user_learned_contents').upsert({
+            user_id: userId,
+            content_id: contentIdNum,
         }, { onConflict: 'user_id,content_id' })
     }
 

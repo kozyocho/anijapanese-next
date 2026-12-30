@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState, useCallback } from 'react'
+import { useEffect, useState, useCallback, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { WordCard } from '@/components/WordCard'
 import { ChoiceGrid } from '@/components/ChoiceGrid'
@@ -38,6 +38,10 @@ export default function SessionPage() {
     const [isPremium, setIsPremium] = useState(true)
     const [limitReached, setLimitReached] = useState(false)
     const [loadError, setLoadError] = useState(false)
+    const [saveError, setSaveError] = useState(false)
+    // Guards against double-answering the same card (e.g. tapping a choice
+    // after "I don't know", or fast double taps) before state updates land.
+    const answeredRef = useRef(false)
 
     // Load session — free users get the API-enforced daily limit (5 new words/day)
     useEffect(() => {
@@ -83,6 +87,7 @@ export default function SessionPage() {
         }
         setShuffledChoices(pool)
         setSelectedChoice(null)
+        answeredRef.current = false
         speakJapanese(currentItem.japanese, currentItem.reading)
     }, [currentItem?.content_id]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -93,50 +98,70 @@ export default function SessionPage() {
     }, [feedback])
 
     function handleSelect(choice: string) {
-        if (selectedChoice || !currentItem) return
+        if (selectedChoice || feedback || answeredRef.current || !currentItem) return
         setSelectedChoice(choice)
         handleAnswer(choice === currentItem.english)
     }
 
+    function handleDontKnow() {
+        if (selectedChoice || feedback || answeredRef.current || !currentItem) return
+        // Mark as answered so ChoiceGrid disables and highlights the correct
+        // answer; the sentinel never matches a real choice.
+        setSelectedChoice('__dont_know__')
+        handleAnswer(false)
+    }
+
     const handleAnswer = useCallback(async (isCorrect: boolean) => {
+        if (answeredRef.current) return
+        answeredRef.current = true
         setFeedback({ isCorrect })
-        if (!guestId || !currentItem) return
-
-        await fetch('/api/answer', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                userId: guestId,
-                contentId: currentItem.content_id,
-                isCorrect,
-                isReview: currentItem.isReview,
-                srsLevel: currentItem.srsLevel,
-            }),
-        })
-
+        // Count the result locally right away so the score never depends on
+        // network timing or success.
         setResults(r => ({
             correct: r.correct + (isCorrect ? 1 : 0),
             total: r.total + 1,
         }))
+        if (!guestId || !currentItem) return
+
+        try {
+            const res = await fetch('/api/answer', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    userId: guestId,
+                    contentId: currentItem.content_id,
+                    isCorrect,
+                    isReview: currentItem.isReview,
+                    srsLevel: currentItem.srsLevel,
+                }),
+            })
+            if (!res.ok) throw new Error(`answer ${res.status}`)
+        } catch (err) {
+            console.error('Answer save error:', err)
+            setSaveError(true)
+        }
     }, [guestId, currentItem])
 
     const handleNext = useCallback(async () => {
         setFeedback(null)
         if (index + 1 >= items.length) {
+            // Show the completion screen immediately; record the streak in
+            // the background so a slow network doesn't delay it.
+            setDone(true)
             if (guestId) {
                 const durationSeconds = Math.round((Date.now() - sessionStart) / 1000)
-                await fetch('/api/streak', {
+                fetch('/api/streak', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
                         userId: guestId,
-                        questionsAnswered: results.total + 1,
+                        questionsAnswered: results.total,
                         durationSeconds,
                     }),
                 })
-                await refreshProfile()
+                    .then(() => refreshProfile())
+                    .catch(err => console.error('Streak save error:', err))
             }
-            setDone(true)
         } else {
             setIndex(i => i + 1)
         }
@@ -396,7 +421,7 @@ export default function SessionPage() {
             {/* Don't know button */}
             {!feedback && (
                 <button
-                    onClick={() => handleAnswer(false)}
+                    onClick={handleDontKnow}
                     style={{
                         marginTop: '16px',
                         width: '100%',
@@ -413,6 +438,16 @@ export default function SessionPage() {
                 >
                     I don't know
                 </button>
+            )}
+
+            {saveError && (
+                <div style={{
+                    marginTop: '16px', padding: '12px 14px', borderRadius: '12px',
+                    background: 'rgba(255,159,10,0.12)', border: '1px solid rgba(255,159,10,0.4)',
+                    color: '#FF9F0A', fontSize: '0.85rem', fontWeight: 600, textAlign: 'center',
+                }}>
+                    Couldn&apos;t save that answer — check your connection. Your score here is still counted.
+                </div>
             )}
 
             {/* Feedback overlay */}

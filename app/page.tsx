@@ -46,7 +46,23 @@ function SignInCta({ children, style, next = '/' }: {
 }
 
 function SignOutButton() {
-    const { signOut } = useGuest()
+    const { signOut, isSignedIn } = useGuest()
+    if (!isSignedIn) {
+        return (
+            <Link
+                href="/login?next=/"
+                style={{
+                    padding: '6px 14px', background: 'transparent',
+                    border: '1px solid rgba(10,132,255,0.5)',
+                    borderRadius: '99px', color: '#409CFF',
+                    fontFamily: 'inherit', fontSize: '0.82rem', fontWeight: 600,
+                    textDecoration: 'none', whiteSpace: 'nowrap',
+                }}
+            >
+                Sign in / Save progress
+            </Link>
+        )
+    }
     return (
         <button
             onClick={signOut}
@@ -808,7 +824,7 @@ function LandingPage({ guestId, onboarded, onContinue }: {
 
 // ── Dashboard (premium users) ──────────────────────────────────────────────
 
-interface SessionData { reviewCount: number; newWordCount: number }
+interface SessionData { reviewCount: number; newWordCount: number; reviewDueCount: number; dailyNewRemaining: number | null }
 
 function Dashboard({ guestId, profile, isPremium, showUpgradeSuccess }: {
     guestId: string
@@ -817,6 +833,8 @@ function Dashboard({ guestId, profile, isPremium, showUpgradeSuccess }: {
     showUpgradeSuccess?: boolean
 }) {
     const [data, setData] = useState<SessionData | null>(null)
+    const [loadError, setLoadError] = useState(false)
+    const [reloadKey, setReloadKey] = useState(0)
     const [toastVisible, setToastVisible] = useState(showUpgradeSuccess ?? false)
 
     useEffect(() => {
@@ -826,16 +844,29 @@ function Dashboard({ guestId, profile, isPremium, showUpgradeSuccess }: {
     }, [showUpgradeSuccess])
 
     useEffect(() => {
+        let cancelled = false
+        setLoadError(false)
         fetch(`/api/session?userId=${guestId}&new=10`)
-            .then(r => r.json())
+            .then(r => {
+                if (!r.ok) throw new Error(`session ${r.status}`)
+                return r.json()
+            })
             .then(res => {
-                if (!res.items) return
+                if (cancelled) return
+                if (!res.items) throw new Error('session: no items')
                 setData({
                     reviewCount: res.items.filter((i: { isReview: boolean }) => i.isReview).length,
                     newWordCount: res.items.filter((i: { isReview: boolean }) => !i.isReview).length,
+                    reviewDueCount: res.reviewDueCount ?? res.items.filter((i: { isReview: boolean }) => i.isReview).length,
+                    dailyNewRemaining: res.dailyNewRemaining ?? null,
                 })
             })
-    }, [guestId])
+            .catch(err => {
+                console.error('Dashboard session load error:', err)
+                if (!cancelled) setLoadError(true)
+            })
+        return () => { cancelled = true }
+    }, [guestId, reloadKey])
 
     const streak = profile?.current_streak ?? 0
     const total = (data?.reviewCount ?? 0) + (data?.newWordCount ?? 0)
@@ -888,8 +919,32 @@ function Dashboard({ guestId, profile, isPremium, showUpgradeSuccess }: {
                     border: '1px solid rgba(10,132,255,0.2)',
                     borderRadius: '20px', padding: '28px 24px', marginBottom: '16px', textAlign: 'center',
                 }}>
-                    {data === null ? (
+                    {loadError ? (
                         <>
+                            <div style={{ fontSize: '1.4rem', fontWeight: 600, marginBottom: '6px' }}>Couldn&apos;t load your cards</div>
+                            <div style={{ color: 'rgba(235,235,245,0.6)', fontSize: '0.9rem', marginBottom: '20px' }}>
+                                Something went wrong checking your reviews. Your progress is safe.
+                            </div>
+                            <button
+                                onClick={() => { setData(null); setReloadKey(k => k + 1) }}
+                                style={{
+                                    display: 'block', width: '100%', padding: '16px',
+                                    background: '#0A84FF', border: 'none', borderRadius: '14px',
+                                    color: 'white', fontFamily: 'inherit', fontWeight: 600,
+                                    fontSize: '1.05rem', cursor: 'pointer',
+                                }}
+                            >
+                                Try again
+                            </button>
+                        </>
+                    ) : data === null ? (
+                        <>
+                            <style>{`@keyframes anijp-dash-spin { to { transform: rotate(360deg); } }`}</style>
+                            <div style={{
+                                width: '28px', height: '28px', margin: '0 auto 14px',
+                                border: '3px solid rgba(10,132,255,0.2)', borderTopColor: '#0A84FF',
+                                borderRadius: '50%', animation: 'anijp-dash-spin 0.75s linear infinite',
+                            }} />
                             <div style={{ fontSize: '1.4rem', fontWeight: 600, marginBottom: '6px' }}>Loading your cards…</div>
                             <div style={{ color: 'rgba(235,235,245,0.6)', fontSize: '0.9rem' }}>Checking reviews and new words</div>
                         </>
@@ -897,8 +952,10 @@ function Dashboard({ guestId, profile, isPremium, showUpgradeSuccess }: {
                         <>
                             <div style={{ fontSize: '1.4rem', fontWeight: 600, marginBottom: '6px' }}>{total} cards ready</div>
                             <div style={{ color: 'rgba(235,235,245,0.6)', fontSize: '0.9rem', marginBottom: '20px' }}>
-                                {data?.reviewCount ?? 0} reviews · {data?.newWordCount ?? 0} new words
-                                {!isPremium && <span style={{ color: 'rgba(235,235,245,0.45)' }}> · Free: 5 new/day</span>}
+                                {data.reviewDueCount} reviews due · {data.newWordCount} new words
+                                {!isPremium && data.dailyNewRemaining !== null && (
+                                    <span style={{ color: 'rgba(235,235,245,0.45)' }}> · {data.dailyNewRemaining} of 5 free new words left today</span>
+                                )}
                             </div>
                             <Link href="/session" style={{
                                 display: 'block', padding: '16px',
@@ -913,14 +970,17 @@ function Dashboard({ guestId, profile, isPremium, showUpgradeSuccess }: {
                     ) : (
                         <>
                             <div style={{ fontSize: '1.4rem', fontWeight: 600, marginBottom: '6px' }}>All caught up!</div>
-                            <div style={{ color: 'rgba(235,235,245,0.6)', fontSize: '0.9rem' }}>Come back tomorrow for more reviews</div>
+                            <div style={{ color: 'rgba(235,235,245,0.6)', fontSize: '0.9rem' }}>
+                                Come back tomorrow for more reviews
+                                {!isPremium && data.dailyNewRemaining !== null && ` · ${data.dailyNewRemaining} of 5 free new words left today`}
+                            </div>
                         </>
                     )}
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginBottom: '16px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '12px', marginBottom: '16px' }}>
                     {[
-                        { label: 'Due Reviews', value: data?.reviewCount ?? '–', color: '#FF9F0A' },
+                        { label: 'Due Reviews', value: data?.reviewDueCount ?? '–', color: '#FF9F0A' },
                         { label: 'New Words', value: data?.newWordCount ?? '–', color: '#0A84FF' },
                         { label: 'Day Streak', value: streak, color: '#FF453A' },
                     ].map(s => (

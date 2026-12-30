@@ -67,16 +67,32 @@ export async function GET(req: NextRequest) {
         : minutesPerDay <= 20 ? 15
         : 20
 
-    // Count new words learned today (for free-tier limit)
+    // Count new words attempted today (for free-tier limit). A new word
+    // counts once attempted, right or wrong: correct/incorrect attempts are
+    // both registered in user_learned_contents by /api/answer. The SRS
+    // check below also covers attempts recorded before that registration
+    // existed (SRS row created today, word never registered as learned).
     const todayStart = new Date()
     todayStart.setHours(0, 0, 0, 0)
-    const { count: todayNewCount } = await adminClient
+    const { data: learnedRowsAll } = await adminClient
         .from('user_learned_contents')
-        .select('*', { count: 'exact', head: true })
+        .select('content_id, learned_at')
         .eq('user_id', userId)
-        .gte('learned_at', todayStart.toISOString())
+    const learnedIds = new Set<number>((learnedRowsAll ?? []).map(r => r.content_id))
+    const learnedToday = (learnedRowsAll ?? []).filter(
+        r => new Date(r.learned_at) >= todayStart
+    ).length
 
-    const dailyNewUsed = todayNewCount ?? 0
+    const { data: srsRowsAll } = await adminClient
+        .from('user_srs_progress')
+        .select('content_id, created_at')
+        .eq('user_id', userId)
+    const srsIds = new Set<number>((srsRowsAll ?? []).map(r => r.content_id))
+    const attemptedIncorrectToday = (srsRowsAll ?? []).filter(
+        r => new Date(r.created_at) >= todayStart && !learnedIds.has(r.content_id)
+    ).length
+
+    const dailyNewUsed = learnedToday + attemptedIncorrectToday
     const dailyNewRemaining = isPremium ? 999 : Math.max(0, FREE_DAILY_NEW_LIMIT - dailyNewUsed)
 
     const requestedNew = parseInt(searchParams.get('new') ?? String(maxNewByTime))
@@ -95,6 +111,15 @@ export async function GET(req: NextRequest) {
         .limit(10)
 
     const dueSrs: SrsRow[] = dueRows ?? []
+
+    // Total reviews due (may exceed the 10 served per session) so the
+    // dashboard can show the real backlog instead of a capped number.
+    const { count: reviewDueTotal } = await adminClient
+        .from('user_srs_progress')
+        .select('*', { count: 'exact', head: true })
+        .eq('user_id', userId)
+        .lte('next_review_at', new Date().toISOString())
+    const reviewDueCount = reviewDueTotal ?? dueSrs.length
 
     if (dueSrs.length > 0) {
         const ids = dueSrs.map(r => r.content_id)
@@ -117,16 +142,10 @@ export async function GET(req: NextRequest) {
     // ── 2. New words (not in user_learned_contents) ───────────────
     const slotsNeeded = newCount
     if (slotsNeeded > 0) {
-        // Get list of already-learned content IDs
-        const { data: learnedRows } = await adminClient
-            .from('user_learned_contents')
-            .select('content_id')
-            .eq('user_id', userId)
-
-        const learnedIds = new Set<number>((learnedRows ?? []).map(r => r.content_id))
-
-        // Combine exclude list
-        const excludeIds = [...learnedIds, ...Array.from(usedIds)]
+        // Exclude anything already introduced: learned words and every word
+        // with an SRS row (attempted before, incl. answered wrong). Those
+        // come back as reviews, never again as "new".
+        const excludeIds = [...learnedIds, ...srsIds, ...Array.from(usedIds)]
 
         // Fetch new vocab: filter by user's JLPT level, ordered by frequency
         // jlpt_level >= userJlptLevel means: show words at user's level and easier
@@ -191,6 +210,8 @@ export async function GET(req: NextRequest) {
             isPremium,
             dailyNewUsed,
             dailyNewLimit: isPremium ? null : FREE_DAILY_NEW_LIMIT,
+            dailyNewRemaining: isPremium ? null : dailyNewRemaining,
+            reviewDueCount,
         })
     }
 
@@ -227,5 +248,7 @@ export async function GET(req: NextRequest) {
         isPremium,
         dailyNewUsed,
         dailyNewLimit: isPremium ? null : FREE_DAILY_NEW_LIMIT,
+        dailyNewRemaining: isPremium ? null : dailyNewRemaining,
+        reviewDueCount,
     })
 }

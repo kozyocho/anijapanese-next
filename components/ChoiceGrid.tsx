@@ -34,6 +34,7 @@ export function ChoiceGrid({ choices, correctAnswer, selected, onSelect }: Props
             {choices.map((choice, i) => (
                 <button
                     key={i}
+                    disabled={!!selected}
                     onClick={() => !selected && onSelect(choice)}
                     style={{
                         padding: '18px 12px 18px 10px',
